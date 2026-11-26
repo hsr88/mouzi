@@ -196,6 +196,12 @@ export const communityReachNote =
 /** Independent articles and guides shown as a compact secondary list. */
 export const independentCoverage: IndependentCoverageLink[] = [
   {
+    outlet: 'SoftZone',
+    title: 'Mouzi, la app gratuita que te ayuda a ordenar la carpeta Descargas en Windows',
+    url: 'https://www.softzone.es/noticias/programas/mouzi-organizar-carpeta-descargas-windows/',
+    language: 'Spanish',
+  },
+  {
     outlet: 'Techwok.hu',
     title: 'Mouzi: ingyenes program ami végre rendet rak a Letöltések mappában (is)',
     url: 'https://techwok.hu/2026/10/01/mouzi-ingyenes-program-ami-vegre-rendet-rak-a-letoltesek-mappaban-is/',
