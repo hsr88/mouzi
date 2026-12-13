@@ -4,7 +4,7 @@ description: Install the AppImage, DEB or RPM and solve common tray, Wayland and
 section: Platforms
 order: 2
 platforms: [linux]
-updated: 2026-09-27
+updated: 2026-12-13
 ---
 
 Mouzi ships official x86_64 Linux builds as AppImage, DEB and RPM packages.
@@ -34,11 +34,23 @@ Other RPM-based distributions may use their own package manager.
 
 ## Runtime libraries
 
-Mouzi relies on WebKitGTK 4.1 and Ayatana AppIndicator libraries. Package names vary by distribution; common names include `libwebkit2gtk-4.1` and `libayatana-appindicator3` or their distribution-specific equivalents.
+Mouzi uses WebKitGTK 4.1 for its windows and Ayatana AppIndicator for the tray icon. Common package names are `libwebkit2gtk-4.1` and `libayatana-appindicator3`, though they vary by distribution.
 
 ## Tray icon
 
 Mouzi is designed to stay in the system tray. GNOME commonly needs an AppIndicator/KStatusNotifierItem extension. Install the extension using your distribution's package manager or GNOME Extensions, then sign out and back in if the icon still does not appear.
+
+## Desktops without a tray icon
+
+If your desktop doesn't show AppIndicator icons, use the following command to open Settings directly.
+
+```bash
+./Mouzi_*.AppImage --settings
+```
+
+For DEB or RPM installations, run `mouzi --settings`.
+
+Starting Mouzi with `--settings` skips tray initialization on Linux. Mouzi keeps running in the background when you close Settings. Run the same command again to focus or reopen the window.
 
 ## Wayland
 
