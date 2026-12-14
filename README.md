@@ -270,7 +270,8 @@ formats include disabled rules and follow rule priority, then ID.
 
 The command reads the current build's profile database in read-only mode and
 exits, even when Mouzi is already running. It does not initialize or migrate the
-database. A profile without a database returns an empty list (`[]` with `--json`).
+database. Older profiles use the migration defaults for rule fields absent from
+their schema. A profile without a database returns an empty list (`[]` with `--json`).
 Beta builds use their separate beta profile, just as the GUI does.
 
 JSON is written to standard output; errors are written to standard error. Exit

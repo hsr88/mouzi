@@ -547,15 +547,43 @@ pub fn get_rules() -> SqliteResult<Vec<Rule>> {
     query_rules(&conn)
 }
 
+// Defaults for the rule columns added by initialize_schema and migrate_beta_schema.
+const MIGRATED_RULE_COLUMNS: [(&str, &str); 4] = [
+    ("notification_message", "NULL"),
+    ("normalize_extensions", "0"),
+    ("extension_mappings", "'jpeg:jpg'"),
+    ("options", "'{}'"),
+];
+
 pub(crate) fn get_rules_read_only(path: &Path) -> SqliteResult<Vec<Rule>> {
     let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-    query_rules(&conn)
+    let columns = conn
+        .prepare("PRAGMA table_info(rules)")?
+        .query_map([], |row| row.get::<_, String>(1))?
+        .collect::<SqliteResult<Vec<_>>>()?;
+    let fields = MIGRATED_RULE_COLUMNS.map(|(column, default)| {
+        if columns.iter().any(|name| name.eq_ignore_ascii_case(column)) {
+            column
+        } else {
+            default
+        }
+    });
+    query_rules_with_fields(&conn, fields)
 }
 
 fn query_rules(conn: &Connection) -> SqliteResult<Vec<Rule>> {
-    let mut stmt = conn.prepare(
-        "SELECT id, name, priority, enabled, extensions, pattern, destination, action, folder_id, notification_message, normalize_extensions, extension_mappings, options FROM rules ORDER BY priority, id"
-    )?;
+    query_rules_with_fields(conn, MIGRATED_RULE_COLUMNS.map(|(column, _)| column))
+}
+
+fn query_rules_with_fields(
+    conn: &Connection,
+    [notification, normalize, mappings, options]: [&str; 4],
+) -> SqliteResult<Vec<Rule>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT id, name, priority, enabled, extensions, pattern, destination, action, folder_id,
+                {notification}, {normalize}, {mappings}, {options}
+         FROM rules ORDER BY priority, id"
+    ))?;
 
     let rules = stmt
         .query_map([], |row| {
@@ -867,6 +895,52 @@ mod rule_query_tests {
         assert_eq!(rules[0].pattern.as_deref(), Some("^Invoice"));
         assert_eq!(rules[0].options.min_size, Some(3));
         assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
+
+    #[test]
+    fn read_only_rules_match_migrated_legacy_profiles() {
+        for with_notification_and_extension_settings in [false, true] {
+            let directory = tempfile::tempdir().unwrap();
+            let path = database_path(directory.path());
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE rules (
+                    id INTEGER PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    priority INTEGER NOT NULL,
+                    enabled INTEGER NOT NULL,
+                    extensions TEXT NOT NULL,
+                    pattern TEXT,
+                    destination TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    folder_id INTEGER NOT NULL
+                );
+                INSERT INTO rules VALUES (7, 'Legacy PDF', 3, 0, '.PDF,pdf', '^Invoice', 'Invoices', 'move', 0);",
+            )
+            .unwrap();
+            if with_notification_and_extension_settings {
+                conn.execute_batch(
+                    "ALTER TABLE rules ADD COLUMN notification_message TEXT;
+                    ALTER TABLE rules ADD COLUMN normalize_extensions INTEGER NOT NULL DEFAULT 0;
+                    ALTER TABLE rules ADD COLUMN extension_mappings TEXT NOT NULL DEFAULT 'jpeg:jpg';
+                    UPDATE rules SET notification_message='Archived', normalize_extensions=1, extension_mappings='tif:tiff';",
+                )
+                .unwrap();
+            }
+            drop(conn);
+
+            let before = std::fs::read(&path).unwrap();
+            let read_only_rules = get_rules_read_only(&path).unwrap();
+            assert_eq!(read_only_rules.len(), 1);
+            assert_eq!(std::fs::read(&path).unwrap(), before);
+
+            let conn = Connection::open(&path).unwrap();
+            initialize_schema(&conn).unwrap();
+            assert_eq!(
+                serde_json::to_value(read_only_rules).unwrap(),
+                serde_json::to_value(query_rules(&conn).unwrap()).unwrap()
+            );
+        }
     }
 
     #[test]
