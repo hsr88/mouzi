@@ -56,6 +56,99 @@ impl Drop for Fixture {
 }
 
 #[test]
+fn force_rule_bypasses_regex_and_file_type_but_still_checks_size() {
+    let f = Fixture::new();
+    let outside = tempfile::tempdir().unwrap();
+    let write = |name, body| {
+        let path = outside.path().join(name);
+        fs::write(&path, body).unwrap();
+        path
+    };
+    let selected = write("Sondername.txt", "valid");
+    let wrong_type = write("Invoice_photo.jpg", "image");
+    let too_small = write("tiny.txt", "x");
+    let mut rule = f.rule();
+    rule.pattern = Some("^Invoice_".into());
+    rule.options.min_size = Some(3);
+    db::add_rule(&rule).unwrap();
+    assert!(!rules::matches_rule(
+        &rules::scan_file(&selected).unwrap(),
+        &rule
+    ));
+    assert!(!rules::matches_rule(
+        &rules::scan_file(&wrong_type).unwrap(),
+        &rule
+    ));
+    let mut competing = f.rule();
+    competing.name = "Other rule".into();
+    competing.priority = -1;
+    competing.destination = "Other".into();
+    db::add_rule(&competing).unwrap();
+    let failures = op::force_rule(
+        &rule.name,
+        vec![
+            selected.clone(),
+            wrong_type.clone(),
+            too_small.clone(),
+            selected.clone(),
+        ],
+    )
+    .unwrap();
+    assert_eq!(failures.len(), 1);
+    assert_eq!(failures[0].0, too_small);
+    assert!(failures[0].1.contains("file size"));
+    assert!(!selected.exists());
+    assert_eq!(
+        fs::read(outside.path().join("Sorted/Sondername.txt")).unwrap(),
+        b"valid"
+    );
+    assert!(!outside.path().join("Other").exists());
+    assert!(!wrong_type.exists());
+    assert_eq!(
+        fs::read(outside.path().join("Sorted/Invoice_photo.jpg")).unwrap(),
+        b"image"
+    );
+    assert!(too_small.exists());
+    let logs = db::get_recent_logs(-1).unwrap();
+    assert_eq!(logs.len(), 2);
+    assert!(logs.iter().all(|log| log.file_type == rule.name
+        && log.trigger == "force-rule"
+        && log.fingerprint.is_some()));
+}
+
+#[test]
+fn force_rule_respects_scope_dates_and_rule_selection() {
+    let f = Fixture::new();
+    let outside = tempfile::tempdir().unwrap();
+    let wrong_folder = outside.path().join("outside.txt");
+    fs::write(&wrong_folder, b"outside").unwrap();
+    let wrong_date = f.write("old.txt", "old");
+    let mut rule = f.rule();
+    rule.folder_id = db::get_watched_folders().unwrap()[0].id.unwrap();
+    rule.options.modified_after = Some("9999-12-31".into());
+    let id = db::add_rule(&rule).unwrap();
+    rule.id = Some(id);
+    let paths = vec![wrong_folder.clone(), wrong_date.clone()];
+    let failures = op::force_rule(&rule.name, paths.clone()).unwrap();
+    assert!(failures[0].1.contains("outside"));
+    assert!(failures[1].1.contains("date"));
+    rule.enabled = false;
+    db::update_rule(&rule).unwrap();
+    assert!(op::force_rule(&rule.name, paths.clone())
+        .unwrap_err()
+        .contains("disabled"));
+    db::add_rule(&rule).unwrap();
+    assert!(op::force_rule(&rule.name, paths.clone())
+        .unwrap_err()
+        .contains("More than one"));
+    assert!(op::force_rule("Missing", paths)
+        .unwrap_err()
+        .contains("No rule"));
+    assert!(wrong_folder.exists() && wrong_date.exists());
+    assert!(db::get_recent_logs(-1).unwrap().is_empty());
+}
+
+#[test]
 fn extension_normalization_storage_matching_and_import_atomicity() {
     let f = Fixture::new();
     let mut rule = f.rule();

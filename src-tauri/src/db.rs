@@ -153,9 +153,19 @@ pub(crate) fn database_path(app_dir: &Path) -> PathBuf {
 pub fn init_db(app_dir: PathBuf) -> SqliteResult<()> {
     let conn = Connection::open(database_path(&app_dir))?;
     initialize_schema(&conn)?;
+    set_connection(conn)
+}
+
+pub(crate) fn open_existing_database(path: &Path) -> SqliteResult<()> {
+    set_connection(Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_WRITE,
+    )?)
+}
+
+fn set_connection(conn: Connection) -> SqliteResult<()> {
     DB.set(Arc::new(Mutex::new(conn)))
-        .map_err(|_| rusqlite::Error::ExecuteReturnedResults)?;
-    Ok(())
+        .map_err(|_| rusqlite::Error::ExecuteReturnedResults)
 }
 
 fn initialize_schema(conn: &Connection) -> SqliteResult<()> {

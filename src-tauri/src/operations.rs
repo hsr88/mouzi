@@ -16,9 +16,31 @@ use std::sync::{
 };
 use std::time::{Duration, Instant};
 
-pub static OPERATION_LOCK: Mutex<()> = Mutex::new(());
 static NEXT_ID: AtomicU64 = AtomicU64::new(0);
 static PLANS: Lazy<Mutex<HashMap<String, CachedPlan>>> = Lazy::new(|| Mutex::new(HashMap::new()));
+
+// The GUI and a headless command share the profile, but run in separate processes.
+pub(crate) fn lock_operations() -> Result<fs::File, String> {
+    let db = db::get_db();
+    let path = db
+        .lock()
+        .unwrap()
+        .path()
+        .map(|path| Path::new(path).with_file_name(".mouzi-operations.lock"))
+        .ok_or("Could not locate the profile database")?;
+    let file = fs::File::options()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&path)
+        .and_then(|file| {
+            file.lock()?;
+            Ok(file)
+        })
+        .map_err(|error| format!("Could not lock profile at {}: {error}", path.display()))?;
+    Ok(file)
+}
 
 pub fn new_run_id() -> String {
     format!(
@@ -376,7 +398,7 @@ fn watched_file(path: &Path) -> bool {
 }
 
 pub fn preview(paths: Option<Vec<String>>) -> Result<Preview, String> {
-    let _guard = OPERATION_LOCK.lock().unwrap();
+    let _guard = lock_operations()?;
     let paths = match paths {
         Some(paths) => paths.into_iter().map(PathBuf::from).collect::<Vec<_>>(),
         None => {
@@ -478,7 +500,7 @@ pub fn discard(id: &str) {
 }
 
 pub fn apply(id: &str, selected: &[String]) -> Result<Vec<OperationResult>, String> {
-    let _guard = OPERATION_LOCK.lock().unwrap();
+    let _guard = lock_operations()?;
     let plan = PLANS.lock().unwrap().remove(id).ok_or("preview.expired")?;
     if plan.created.elapsed() > Duration::from_secs(1800) {
         return Err("preview.expired".into());
@@ -518,23 +540,14 @@ pub fn apply(id: &str, selected: &[String]) -> Result<Vec<OperationResult>, Stri
                 &rule,
                 item.entry.destination.as_deref().map(Path::new),
             )?;
-            db::log_action(&ActionLog {
-                id: None,
-                timestamp: Utc::now(),
-                source_path: item.entry.source.clone(),
-                destination_path: item.entry.destination.clone(),
-                action: rule.action,
-                file_name: file.name,
-                file_type: rule.name,
-                undone: false,
-                run_id: Some(run_id.clone()),
-                trigger: "approved".into(),
-                file_extension: file.extension,
-                file_size: file.size,
-                fingerprint: Some(item.fingerprint.clone()),
-            })
-            .map_err(|e| format!("Operation completed but history could not be saved: {e}"))?;
-            Ok(())
+            record_rule_action(
+                &file,
+                &rule,
+                item.entry.destination.as_deref().map(Path::new),
+                item.fingerprint,
+                &run_id,
+                "approved",
+            )
         })();
         results.push(OperationResult {
             id: item.entry.id,
@@ -544,6 +557,193 @@ pub fn apply(id: &str, selected: &[String]) -> Result<Vec<OperationResult>, Stri
         });
     }
     Ok(results)
+}
+
+fn record_rule_action(
+    file: &FileInfo,
+    rule: &Rule,
+    destination: Option<&Path>,
+    hash: String,
+    run_id: &str,
+    trigger: &str,
+) -> Result<(), String> {
+    db::log_action(&ActionLog {
+        id: None,
+        timestamp: Utc::now(),
+        source_path: file.path.to_string_lossy().into(),
+        destination_path: destination.map(|path| path.to_string_lossy().into()),
+        action: rule.action.clone(),
+        file_name: file.name.clone(),
+        file_type: rule.name.clone(),
+        undone: false,
+        run_id: Some(run_id.into()),
+        trigger: trigger.into(),
+        file_extension: file.extension.clone(),
+        file_size: file.size,
+        fingerprint: Some(hash),
+    })
+    .map_err(|e| format!("Operation completed but history could not be saved: {e}"))?;
+    Ok(())
+}
+
+pub(crate) fn force_rule(
+    name: &str,
+    paths: Vec<PathBuf>,
+) -> Result<Vec<(PathBuf, String)>, String> {
+    let _guard = lock_operations()?;
+    let mut matching = db::get_rules()
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .filter(|rule| rule.name == name);
+    let rule = matching
+        .next()
+        .ok_or_else(|| format!("No rule named {name:?}"))?;
+    if matching.next().is_some() {
+        return Err(format!("More than one rule is named {name:?}"));
+    }
+    if !rule.enabled {
+        return Err(format!("Rule {name:?} is disabled"));
+    }
+    rules::validate_rule(&rule)?;
+    let scope = if rule.folder_id == 0 {
+        None
+    } else {
+        let folder = db::get_watched_folders()
+            .map_err(|error| error.to_string())?
+            .into_iter()
+            .find(|folder| folder.id == Some(rule.folder_id))
+            .ok_or("The folder assigned to the rule no longer exists")?;
+        Some(fs::canonicalize(&folder.path).map_err(|error| format!("{}: {error}", folder.path))?)
+    };
+    let profile = {
+        let db = db::get_db();
+        let connection = db.lock().unwrap();
+        let database = Path::new(
+            connection
+                .path()
+                .ok_or("Could not locate the profile database")?,
+        );
+        fs::canonicalize(database.parent().ok_or("Missing profile directory")?)
+            .map_err(|error| error.to_string())?
+    };
+    let run_id = new_run_id();
+    let mut seen = HashSet::new();
+    let mut reserved = HashSet::new();
+    let mut failures = Vec::new();
+    for path in paths {
+        let result = (|| -> Result<(), String> {
+            let parent = fs::canonicalize(path.parent().ok_or("Missing parent folder")?)
+                .map_err(|error| error.to_string())?;
+            let name = path.file_name().ok_or("Missing filename")?;
+            if !seen.insert(path_key(&parent.join(name))) {
+                return Ok(());
+            }
+            if parent == profile
+                && [
+                    "mouzi.db",
+                    "mouzi.db-wal",
+                    "mouzi.db-shm",
+                    "mouzi.db-journal",
+                ]
+                .iter()
+                .any(|protected| name.to_string_lossy().eq_ignore_ascii_case(protected))
+            {
+                return Err("The Mouzi profile database cannot be processed".into());
+            }
+            if scope.as_ref().is_some_and(|folder| &parent != folder) {
+                return Err("The file is outside the folder assigned to the rule".into());
+            }
+            if rules::is_file_ignored_by_mouziignore(&path) {
+                return Err("The file is excluded by .mouziignore".into());
+            }
+            let file = rules::scan_file(&path).ok_or("File unavailable or excluded by Mouzi")?;
+            rules::check_size_and_date(&file, &rule)?;
+            if rule.action == "ignore" {
+                return Ok(());
+            }
+            if suspicious_name(&path) {
+                return Err("The file has a potentially misleading executable name".into());
+            }
+            if rules::is_file_locked(&path) {
+                return Err("The file is locked or cannot be opened for writing".into());
+            }
+            let destination = destination_for(&file, &rule, &mut reserved)?;
+            let hash = fingerprint(&path)?;
+            if rule.action == "delete" {
+                trash_without_dialog(&path)?;
+            } else {
+                execute_destination(&path, &rule, destination.as_deref())?;
+            }
+            record_rule_action(
+                &file,
+                &rule,
+                destination.as_deref(),
+                hash,
+                &run_id,
+                "force-rule",
+            )
+        })();
+        if let Err(error) = result {
+            failures.push((path, error));
+        }
+    }
+    Ok(failures)
+}
+
+#[cfg(target_os = "windows")]
+fn trash_without_dialog(path: &Path) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::PCWSTR;
+    use windows::Win32::System::Com::{
+        CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_ALL, COINIT_APARTMENTTHREADED,
+    };
+    use windows::Win32::UI::Shell::{
+        FileOperation, IFileOperation, IShellItem, SHCreateItemFromParsingName, FOFX_EARLYFAILURE,
+        FOFX_NOCOPYHOOKS, FOFX_RECYCLEONDELETE, FOF_NO_UI,
+    };
+
+    struct ComApartment;
+    impl Drop for ComApartment {
+        fn drop(&mut self) {
+            // Balance the initialization on the same thread.
+            unsafe { CoUninitialize() };
+        }
+    }
+
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    let aborted = (|| -> windows::core::Result<bool> {
+        // All COM objects are created, used and released on the CLI thread.
+        unsafe {
+            CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
+            let _apartment = ComApartment;
+            let operation: IFileOperation = CoCreateInstance(&FileOperation, None, CLSCTX_ALL)?;
+            operation.SetOperationFlags(
+                FOFX_RECYCLEONDELETE | FOF_NO_UI | FOFX_EARLYFAILURE | FOFX_NOCOPYHOOKS,
+            )?;
+            let item: IShellItem = SHCreateItemFromParsingName(PCWSTR(wide.as_ptr()), None)?;
+            operation.DeleteItem(&item, None)?;
+            operation.PerformOperations()?;
+            Ok(operation.GetAnyOperationsAborted()?.as_bool())
+        }
+    })()
+    .map_err(|error| error.to_string())?;
+    if aborted || path.try_exists().map_err(|error| error.to_string())? {
+        return Err("The file could not be moved to the Recycle Bin".into());
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn trash_without_dialog(path: &Path) -> Result<(), String> {
+    use trash::macos::{DeleteMethod, TrashContextExtMacos};
+    let mut context = trash::TrashContext::new();
+    context.set_delete_method(DeleteMethod::NsFileManager);
+    context.delete(path).map_err(|error| error.to_string())
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+fn trash_without_dialog(path: &Path) -> Result<(), String> {
+    trash::delete(path).map_err(|error| error.to_string())
 }
 
 pub fn undo_one(id: i64) -> Result<bool, String> {

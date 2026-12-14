@@ -2,12 +2,34 @@ use crate::db::{self, Rule};
 use std::error::Error;
 use std::ffi::OsString;
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-/// Handle read-only CLI commands before starting Tauri or its single-instance plugin.
+const LIST_USAGE: &str = "mouzi --list-rules [--json]";
+const FORCE_USAGE: &str =
+    "mouzi --force-rule <name> (-- <paths> | --json <array-or-file> | --files-from <file>)";
+
+/// Handle commands that do not start Tauri or its single-instance plugin.
 pub fn run_if_requested() -> Option<ExitCode> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if args.first().is_some_and(|arg| arg == "--help") {
+        #[cfg(target_os = "windows")]
+        attach_parent_console();
+        return Some(match write_help(&mut io::stdout().lock()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("mouzi: failed to write help: {error}");
+                ExitCode::FAILURE
+            }
+        });
+    }
+
+    if let Some((_, args)) = args.split_first().filter(|(arg, _)| *arg == "--force-rule") {
+        #[cfg(target_os = "windows")]
+        attach_parent_console();
+        return Some(run_force_rule(args));
+    }
+
     let options = match parse_args(&args) {
         Ok(None) => return None,
         result => result,
@@ -19,7 +41,7 @@ pub fn run_if_requested() -> Option<ExitCode> {
     let json = match options {
         Ok(Some(json)) => json,
         Err(error) => {
-            eprintln!("mouzi: {error}\nUsage: mouzi --list-rules [--json]");
+            eprintln!("mouzi: {error}\nUsage: {LIST_USAGE}");
             return Some(ExitCode::from(2));
         }
         Ok(None) => unreachable!(),
@@ -39,6 +61,25 @@ pub fn run_if_requested() -> Option<ExitCode> {
             ExitCode::FAILURE
         }
     })
+}
+
+fn write_help(output: &mut impl Write) -> io::Result<()> {
+    writeln!(
+        output,
+        "Usage:
+  mouzi
+      Start the graphical application.
+  mouzi --help
+      Show this help and exit.
+  {LIST_USAGE}
+      List saved rules. --json writes the rules as JSON.
+  {FORCE_USAGE}
+      Apply one named rule directly, skipping its filename regex and file type filter.
+      For this command, JSON is input: a UTF-8 array of absolute file paths.
+      --files-from reads that array from a file.
+  mouzi --add-folder <path>
+      Open the settings with the folder path filled in."
+    )
 }
 
 fn parse_args(args: &[OsString]) -> Result<Option<bool>, String> {
@@ -64,6 +105,97 @@ fn load_rules(path: &Path) -> Result<Vec<Rule>, Box<dyn Error>> {
         return Ok(Vec::new());
     }
     Ok(db::get_rules_read_only(path)?)
+}
+
+fn run_force_rule(args: &[OsString]) -> ExitCode {
+    let (name, paths) = match parse_force_rule(args) {
+        Ok(request) => request,
+        Err(error) => {
+            eprintln!("mouzi: {error}\nUsage: {FORCE_USAGE}");
+            return ExitCode::from(2);
+        }
+    };
+    let result = (|| -> Result<_, Box<dyn Error>> {
+        let data_dir =
+            crate::app_data_dir().ok_or("Could not locate the application data directory")?;
+        db::open_existing_database(&db::database_path(&data_dir))?;
+        Ok(crate::operations::force_rule(name, paths)?)
+    })();
+
+    match result {
+        Ok(failures) if failures.is_empty() => ExitCode::SUCCESS,
+        Ok(failures) => {
+            for (file, error) in failures {
+                eprintln!("mouzi: {:?}: {error}", file);
+            }
+            ExitCode::FAILURE
+        }
+        Err(error) => {
+            eprintln!("mouzi: --force-rule: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn parse_force_rule(args: &[OsString]) -> Result<(&str, Vec<PathBuf>), Box<dyn Error>> {
+    let Some((name, input)) = args.split_first() else {
+        return Err("Missing rule name".into());
+    };
+    let name = name
+        .to_str()
+        .filter(|name| !name.trim().is_empty())
+        .ok_or("The rule name must be nonempty UTF-8")?;
+    let (paths, require_absolute) = match input {
+        [separator, files @ ..] if separator == "--" => (
+            files
+                .iter()
+                .map(|file| file.to_str().ok_or("File paths must be UTF-8"))
+                .collect::<Result<Vec<_>, _>>()?
+                .into_iter()
+                .map(str::to_owned)
+                .collect(),
+            false,
+        ),
+        [flag, value] if flag == "--json" || flag == "--files-from" => {
+            let json = match value.to_str() {
+                Some(array) if flag == "--json" && array.trim_start().starts_with('[') => {
+                    array.to_owned()
+                }
+                _ => std::fs::read_to_string(value)
+                    .map_err(|error| format!("Could not read file list {value:?}: {error}"))?,
+            };
+            let json = json.strip_prefix('\u{feff}').unwrap_or(&json);
+            (serde_json::from_str::<Vec<String>>(json)?, true)
+        }
+        _ => return Err("Specify files after -- or provide one JSON file list".into()),
+    };
+    if paths.is_empty() {
+        return Err("Select at least one file".into());
+    }
+    let cwd = std::env::current_dir()?;
+    let paths = paths
+        .into_iter()
+        .map(|path| {
+            if path.is_empty() || path.contains('\0') {
+                return Err("File paths must be nonempty and cannot contain NUL");
+            }
+            let path = PathBuf::from(path);
+            if path.is_absolute() {
+                Ok(path)
+            } else if require_absolute
+                || path.has_root()
+                || path
+                    .components()
+                    .next()
+                    .is_some_and(|part| matches!(part, std::path::Component::Prefix(_)))
+            {
+                Err("Use absolute file paths in JSON lists and for drive-qualified paths")
+            } else {
+                Ok(cwd.join(path))
+            }
+        })
+        .collect::<Result<_, _>>()?;
+    Ok((name, paths))
 }
 
 fn write_rules(output: &mut impl Write, rules: &[Rule], json: bool) -> Result<(), Box<dyn Error>> {
@@ -147,6 +279,33 @@ mod tests {
         assert!(parse_args(&args(&["--json"])).is_err());
         assert!(parse_args(&args(&["--list-rules", "--unknown"])).is_err());
         assert!(parse_args(&args(&["--list-rules", "--autostart"])).is_err());
+    }
+
+    #[test]
+    fn force_rule_accepts_direct_paths_and_json_input_but_rejects_empty_or_relative_json() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("Rechnung Größe.txt");
+        let json = serde_json::to_string(&[&file]).unwrap();
+        let list = directory.path().join("selected files.json");
+        std::fs::write(&list, format!("\u{feff}{json}")).unwrap();
+        for input in [
+            args(&["Rechnungen", "--", file.to_str().unwrap()]),
+            args(&["Rechnungen", "--json", &json]),
+            args(&["Rechnungen", "--json", list.to_str().unwrap()]),
+            args(&["Rechnungen", "--files-from", list.to_str().unwrap()]),
+        ] {
+            assert_eq!(
+                parse_force_rule(&input).unwrap(),
+                ("Rechnungen", vec![file.clone()])
+            );
+        }
+        assert!(list.exists());
+        assert!(parse_force_rule(&args(&["Rechnungen", "--"])).is_err());
+        assert!(parse_force_rule(&args(&["Rechnungen", "--json", "[]"])).is_err());
+        assert!(parse_force_rule(&args(&["Rechnungen", "--json", r#"["relative.txt"]"#])).is_err());
+        assert!(
+            parse_force_rule(&args(&["Rechnungen", "--json", &json, "--", "extra.txt"])).is_err()
+        );
     }
 
     #[test]

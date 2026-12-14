@@ -41,7 +41,7 @@ pub fn undo_selected_cmd(
     mut ids: Vec<i64>,
     state: tauri::State<AppState>,
 ) -> Result<Vec<crate::operations::OperationResult>, String> {
-    let _guard = crate::operations::OPERATION_LOCK.lock().unwrap();
+    let _guard = crate::operations::lock_operations()?;
     ids.sort_unstable_by(|a, b| b.cmp(a));
     ids.dedup();
     let mut results = Vec::new();
@@ -73,7 +73,7 @@ pub fn undo_selected_cmd(
 
 #[tauri::command]
 pub fn set_only_new_cmd(app: tauri::AppHandle, id: i64, enabled: bool) -> Result<(), String> {
-    let _guard = crate::operations::OPERATION_LOCK.lock().unwrap();
+    let _guard = crate::operations::lock_operations()?;
     set_only_new(id, enabled)?;
     app.state::<AppState>()
         .watcher
@@ -141,19 +141,19 @@ pub fn get_rules_cmd() -> Result<Vec<Rule>, String> {
 
 #[tauri::command]
 pub fn add_rule_cmd(rule: Rule) -> Result<i64, String> {
-    let _guard = crate::operations::OPERATION_LOCK.lock().unwrap();
+    let _guard = crate::operations::lock_operations()?;
     add_rule(&rule).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 pub fn update_rule_cmd(rule: Rule) -> Result<(), String> {
-    let _guard = crate::operations::OPERATION_LOCK.lock().unwrap();
+    let _guard = crate::operations::lock_operations()?;
     update_rule(&rule).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 pub fn delete_rule_cmd(id: i64) -> Result<(), String> {
-    let _guard = crate::operations::OPERATION_LOCK.lock().unwrap();
+    let _guard = crate::operations::lock_operations()?;
     delete_rule(id).map_err(|e| e.to_string())
 }
 
@@ -194,7 +194,7 @@ pub fn add_folder_cmd(app: tauri::AppHandle, path: String, mode: String) -> Resu
 
 #[tauri::command]
 pub fn remove_folder_cmd(app: tauri::AppHandle, id: i64) -> Result<(), String> {
-    let _guard = crate::operations::OPERATION_LOCK.lock().unwrap();
+    let _guard = crate::operations::lock_operations()?;
     remove_watched_folder(id).map_err(|e| e.to_string())?;
     if let Some(state) = app.try_state::<crate::AppState>() {
         let mut watcher = state.watcher.lock().unwrap();
@@ -205,7 +205,7 @@ pub fn remove_folder_cmd(app: tauri::AppHandle, id: i64) -> Result<(), String> {
 
 #[tauri::command]
 pub fn update_folder_mode_cmd(app: tauri::AppHandle, id: i64, mode: String) -> Result<(), String> {
-    let _guard = crate::operations::OPERATION_LOCK.lock().unwrap();
+    let _guard = crate::operations::lock_operations()?;
     if !is_valid_folder_mode(&mode) {
         return Err(format!("Invalid folder mode: {}", mode));
     }
@@ -251,7 +251,7 @@ pub fn get_stats_cmd() -> Result<Vec<(String, i64)>, String> {
 
 #[tauri::command]
 pub fn undo_action_cmd(id: i64, state: tauri::State<AppState>) -> Result<bool, String> {
-    let _guard = crate::operations::OPERATION_LOCK.lock().unwrap();
+    let _guard = crate::operations::lock_operations()?;
     let source: String = get_db()
         .lock()
         .unwrap()
@@ -557,6 +557,6 @@ pub fn export_rules_cmd(path: String) -> Result<(), String> {
 pub fn import_rules_cmd(path: String, replace: bool) -> Result<usize, String> {
     let data = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
     let rules: Vec<Rule> = serde_json::from_str(&data).map_err(|e| e.to_string())?;
-    let _guard = crate::operations::OPERATION_LOCK.lock().unwrap();
+    let _guard = crate::operations::lock_operations()?;
     import_rules(&rules, replace)
 }
