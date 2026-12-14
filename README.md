@@ -255,6 +255,30 @@ npm run tauri build
 
 Output will be in `src-tauri/target/release/bundle/`.
 
+### List rules from the command line
+
+List saved rules without opening the GUI:
+
+```bash
+mouzi --list-rules
+mouzi --list-rules --json
+```
+
+The text output shows each rule's ID, enabled state, action and name. JSON output
+contains the complete rule objects, using the same fields as rule export. Both
+formats include disabled rules and follow rule priority, then ID.
+
+The command reads the current build's profile database in read-only mode and
+exits, even when Mouzi is already running. It does not initialize or migrate the
+database. A profile without a database returns an empty list (`[]` with `--json`).
+Beta builds use their separate beta profile, just as the GUI does.
+
+JSON is written to standard output; errors are written to standard error. Exit
+codes are `0` for success, `1` for a read/output error, and `2` for invalid command
+arguments. `--json` requires `--list-rules`. On Windows, use `mouzi.exe` instead
+of `mouzi` if the executable is not on your path; in PowerShell, prefix a local
+executable with `.\`.
+
 ---
 
 ## 🆕 Mouzi 0.2.1

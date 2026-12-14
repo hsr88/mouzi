@@ -1,8 +1,8 @@
 use chrono::{DateTime, Utc};
 use once_cell::sync::OnceCell;
-use rusqlite::{params, Connection, Result as SqliteResult};
+use rusqlite::{params, Connection, OpenFlags, Result as SqliteResult};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 // ---------------------------------------------------------------------------
@@ -146,10 +146,19 @@ pub struct ScheduleSettings {
 
 static DB: OnceCell<Arc<Mutex<Connection>>> = OnceCell::new();
 
-pub fn init_db(app_dir: PathBuf) -> SqliteResult<()> {
-    let db_path = app_dir.join("mouzi.db");
-    let conn = Connection::open(db_path)?;
+pub(crate) fn database_path(app_dir: &Path) -> PathBuf {
+    app_dir.join("mouzi.db")
+}
 
+pub fn init_db(app_dir: PathBuf) -> SqliteResult<()> {
+    let conn = Connection::open(database_path(&app_dir))?;
+    initialize_schema(&conn)?;
+    DB.set(Arc::new(Mutex::new(conn)))
+        .map_err(|_| rusqlite::Error::ExecuteReturnedResults)?;
+    Ok(())
+}
+
+fn initialize_schema(conn: &Connection) -> SqliteResult<()> {
     conn.execute(
         "CREATE TABLE IF NOT EXISTS watched_folders (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -277,7 +286,7 @@ pub fn init_db(app_dir: PathBuf) -> SqliteResult<()> {
             [],
         )?;
     }
-    migrate_beta_schema(&conn)?;
+    migrate_beta_schema(conn)?;
     // Insert default settings if empty
     let count: i64 = conn.query_row("SELECT COUNT(*) FROM settings", [], |row| row.get(0))?;
 
@@ -291,9 +300,6 @@ pub fn init_db(app_dir: PathBuf) -> SqliteResult<()> {
     if env!("CARGO_PKG_VERSION").contains("beta") && count == 0 {
         conn.execute("UPDATE settings SET autostart=0, auto_update_enabled=0", [])?;
     }
-    DB.set(Arc::new(Mutex::new(conn)))
-        .map_err(|_| rusqlite::Error::ExecuteReturnedResults)?;
-
     Ok(())
 }
 
@@ -538,6 +544,15 @@ pub fn insert_default_rules(_folder_path: &str) -> SqliteResult<()> {
 pub fn get_rules() -> SqliteResult<Vec<Rule>> {
     let db = get_db();
     let conn = db.lock().unwrap();
+    query_rules(&conn)
+}
+
+pub(crate) fn get_rules_read_only(path: &Path) -> SqliteResult<Vec<Rule>> {
+    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    query_rules(&conn)
+}
+
+fn query_rules(conn: &Connection) -> SqliteResult<Vec<Rule>> {
     let mut stmt = conn.prepare(
         "SELECT id, name, priority, enabled, extensions, pattern, destination, action, folder_id, notification_message, normalize_extensions, extension_mappings, options FROM rules ORDER BY priority, id"
     )?;
@@ -815,4 +830,58 @@ pub fn clear_logs() -> SqliteResult<()> {
     let conn = db.lock().unwrap();
     conn.execute("DELETE FROM action_logs", [])?;
     Ok(())
+}
+
+#[cfg(test)]
+mod rule_query_tests {
+    use super::*;
+
+    fn rule(name: &str, priority: i32, enabled: bool) -> Rule {
+        serde_json::from_value(serde_json::json!({
+            "id": null, "name": name, "priority": priority, "enabled": enabled,
+            "extensions": [" .PDF, pdf, TXT "], "pattern": "^Invoice",
+            "destination": "Invoices", "action": "move", "folder_id": 0,
+            "options": { "min_size": 3 }
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn read_only_query_includes_disabled_rules_in_priority_and_id_order() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = database_path(directory.path());
+        let conn = Connection::open(&path).unwrap();
+        initialize_schema(&conn).unwrap();
+        insert_rule(&conn, &rule("Later", 5, true)).unwrap();
+        insert_rule(&conn, &rule("Rechnungen Größe", 1, false)).unwrap();
+        insert_rule(&conn, &rule("Same priority", 1, true)).unwrap();
+        let before = std::fs::read(&path).unwrap();
+        let rules = get_rules_read_only(&path).unwrap();
+        assert_eq!(
+            rules.iter().map(|rule| rule.id.unwrap()).collect::<Vec<_>>(),
+            vec![2, 3, 1]
+        );
+        assert_eq!(rules[0].name, "Rechnungen Größe");
+        assert!(!rules[0].enabled);
+        assert_eq!(rules[0].extensions, vec!["pdf", "txt"]);
+        assert_eq!(rules[0].pattern.as_deref(), Some("^Invoice"));
+        assert_eq!(rules[0].options.min_size, Some(3));
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
+
+    #[test]
+    fn read_only_query_does_not_create_or_migrate_a_database() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = database_path(directory.path());
+        assert!(get_rules_read_only(&path).is_err());
+        assert!(!path.exists());
+
+        let conn = Connection::open(&path).unwrap();
+        conn.execute("CREATE TABLE rules(id INTEGER PRIMARY KEY, name TEXT)", [])
+            .unwrap();
+        drop(conn);
+        let before = std::fs::read(&path).unwrap();
+        assert!(get_rules_read_only(&path).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
 }
