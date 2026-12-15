@@ -657,6 +657,9 @@ pub(crate) fn force_rule(
                 return Err("The file is excluded by .mouziignore".into());
             }
             let file = rules::scan_file(&path).ok_or("File unavailable or excluded by Mouzi")?;
+            if file.size == 0 {
+                return Err("Zero-byte placeholder files cannot be processed".into());
+            }
             rules::check_size_and_date(&file, &rule)?;
             if rule.action == "ignore" {
                 return Ok(());
