@@ -156,11 +156,46 @@ pub fn init_db(app_dir: PathBuf) -> SqliteResult<()> {
     set_connection(conn)
 }
 
-pub(crate) fn open_existing_database(path: &Path) -> SqliteResult<()> {
-    set_connection(Connection::open_with_flags(
-        path,
-        OpenFlags::SQLITE_OPEN_READ_WRITE,
-    )?)
+pub(crate) fn open_database_for_force_rule(path: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    check_force_rule_schema(&conn)?;
+    Ok(set_connection(conn)?)
+}
+
+fn check_force_rule_schema(conn: &Connection) -> Result<(), Box<dyn std::error::Error>> {
+    // Check both rule lookup and history writes before any files can be moved or trashed.
+    let required_columns: &[(&str, &[&str])] = &[
+        (
+            "rules",
+            &[
+                "id", "name", "priority", "enabled", "extensions", "pattern", "destination",
+                "action", "folder_id", "notification_message", "normalize_extensions",
+                "extension_mappings", "options",
+            ],
+        ),
+        ("watched_folders", &["id", "path", "enabled", "mode", "only_new"]),
+        (
+            "action_logs",
+            &[
+                "timestamp", "source_path", "destination_path", "action", "file_name", "file_type",
+                "undone", "run_id", "trigger", "file_extension", "file_size", "fingerprint",
+            ],
+        ),
+        ("processed_files", &["path", "fingerprint", "restored"]),
+    ];
+    let mut statement = conn.prepare("SELECT name FROM pragma_table_info(?1)")?;
+    for (table, required) in required_columns {
+        let columns = statement
+            .query_map([table], |row| row.get::<_, String>(0))?
+            .collect::<SqliteResult<Vec<_>>>()?;
+        if required
+            .iter()
+            .any(|name| !columns.iter().any(|column| column.eq_ignore_ascii_case(name)))
+        {
+            return Err("The Mouzi profile needs a database update. Start this version of Mouzi once, then retry --force-rule.".into());
+        }
+    }
+    Ok(())
 }
 
 fn set_connection(conn: Connection) -> SqliteResult<()> {
@@ -367,6 +402,26 @@ fn migrate_beta_schema(conn: &Connection) -> SqliteResult<()> {
 #[cfg(test)]
 mod migration_tests {
     use super::*;
+
+    #[test]
+    fn force_rule_requires_migrated_rules_and_history() {
+        let conn = Connection::open_in_memory().unwrap();
+        initialize_schema(&conn).unwrap();
+        check_force_rule_schema(&conn).unwrap();
+
+        for missing_schema in [
+            "ALTER TABLE rules DROP COLUMN options",
+            "ALTER TABLE action_logs DROP COLUMN trigger",
+            "DROP TABLE processed_files",
+        ] {
+            conn.execute(missing_schema, []).unwrap();
+            let error = check_force_rule_schema(&conn).unwrap_err();
+            assert!(error.to_string().contains("Start this version of Mouzi once"));
+
+            initialize_schema(&conn).unwrap();
+            check_force_rule_schema(&conn).unwrap();
+        }
+    }
 
     #[test]
     fn upgrade_preserves_existing_rows_and_is_repeatable() {

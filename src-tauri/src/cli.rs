@@ -118,7 +118,7 @@ fn run_force_rule(args: &[OsString]) -> ExitCode {
     let result = (|| -> Result<_, Box<dyn Error>> {
         let data_dir =
             crate::app_data_dir().ok_or("Could not locate the application data directory")?;
-        db::open_existing_database(&db::database_path(&data_dir))?;
+        db::open_database_for_force_rule(&db::database_path(&data_dir))?;
         Ok(crate::operations::force_rule(name, paths)?)
     })();
 
