@@ -248,6 +248,7 @@
       "template": "Use a filename template with supported placeholders and no path separators, invalid characters or reserved names."
     },
     "errors": {
+      "operations.busy": "Mouzi is busy. Please try again in a moment.",
       "preview.unchanged": "Already at the requested destination.",
       "preview.locked": "File is currently locked. Close the application using it and refresh.",
       "preview.expired": "Preview expired or was already applied. Refresh it.",

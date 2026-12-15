@@ -180,9 +180,11 @@ export default function Settings() {
     if (!newFolderPath.trim()) return;
     setFolderError("");
     try {
-      const id = await invoke<number>("add_folder_cmd", { path: newFolderPath.trim(), mode: "paused" });
-      if (newOnlyNew) await invoke("set_only_new_cmd", { id, enabled: true });
-      await updateFolderMode(id, newFolderMode);
+      await invoke<number>("add_folder_cmd", {
+        path: newFolderPath.trim(),
+        mode: newFolderMode,
+        onlyNew: newOnlyNew,
+      });
       await loadFolders(); setNewFolderPath("");
     } catch (e) { setFolderError(errorText(e)); await loadFolders(); }
   };
@@ -292,7 +294,8 @@ export default function Settings() {
       }
     } catch (e) {
       console.error("Import rules failed:", e);
-      setRuleToast({ message: t("settings.rules.importError"), type: "error" });
+      const message = String(e) === "operations.busy" ? errorText(e) : t("settings.rules.importError");
+      setRuleToast({ message, type: "error" });
     }
     setTimeout(() => setRuleToast(null), 3000);
   };
@@ -322,7 +325,7 @@ export default function Settings() {
     } catch (e) {
       console.error("Import archive failed:", e);
       setArchiveToast({
-        message: t("settings.archive.importError", { error: String(e) }),
+        message: t("settings.archive.importError", { error: errorText(e) }),
         type: "error",
       });
     } finally {
@@ -486,7 +489,12 @@ export default function Settings() {
                       </label>
                       <select
                         value={f.mode || "silent"}
-                        onChange={(e) => f.id && updateFolderMode(f.id, e.target.value)}
+                        onChange={async (e) => {
+                          if (!f.id) return;
+                          setFolderError("");
+                          try { await updateFolderMode(f.id, e.target.value); }
+                          catch (error) { setFolderError(errorText(error)); }
+                        }}
                         className="appearance-none w-full max-w-xs rounded-md border border-border bg-surface px-2 py-1.5 text-sm outline-none focus:border-primary"
                       >
                         <option value="silent">{t("settings.folders.modeSilent")}</option>
@@ -501,7 +509,12 @@ export default function Settings() {
                     </div>
                   </div>
                   <button
-                    onClick={() => f.id && removeFolder(f.id)}
+                    onClick={async () => {
+                      if (!f.id) return;
+                      setFolderError("");
+                      try { await removeFolder(f.id); }
+                      catch (error) { setFolderError(errorText(error)); }
+                    }}
                     className="p-1.5 rounded-md text-red-500 hover:bg-red-50 shrink-0"
                     title={t("settings.folders.remove")}
                     aria-label={`${t("settings.folders.remove")}: ${f.path}`}
@@ -569,6 +582,7 @@ export default function Settings() {
               </label>
               {ruleToast && (
                 <div
+                  role={ruleToast.type === "error" ? "alert" : "status"}
                   className={`text-xs px-3 py-2 rounded-md ${ruleToast.type === "success"
                     ? "bg-green-50 text-green-700 border border-green-200"
                     : "bg-red-50 text-red-700 border border-red-200"
@@ -763,7 +777,11 @@ export default function Settings() {
                       aria-checked={r.enabled}
                       aria-label={`${r.name}: ${r.enabled ? t("settings.rules.enabled") : t("common.off")}`}
                       title={`${r.name}: ${r.enabled ? t("settings.rules.enabled") : t("common.off")}`}
-                      onClick={() => updateRule({ ...r, enabled: !r.enabled })}
+                      onClick={async () => {
+                        setRuleToast(null);
+                        try { await updateRule({ ...r, enabled: !r.enabled }); }
+                        catch (error) { setRuleToast({ message: errorText(error), type: "error" }); }
+                      }}
                       className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${r.enabled ? "bg-primary" : "bg-border"
                         }`}
                     >
@@ -781,7 +799,12 @@ export default function Settings() {
                       <Pencil size={14} />
                     </button>
                     <button
-                      onClick={() => r.id && deleteRule(r.id)}
+                      onClick={async () => {
+                        if (!r.id) return;
+                        setRuleToast(null);
+                        try { await deleteRule(r.id); }
+                        catch (error) { setRuleToast({ message: errorText(error), type: "error" }); }
+                      }}
                       className="p-1.5 rounded-md text-red-500 hover:bg-red-50"
                       title={t("settings.rules.delete")}
                       aria-label={t("settings.rules.delete")}

@@ -56,6 +56,22 @@ impl Drop for Fixture {
 }
 
 #[test]
+fn gui_operations_wait_for_a_busy_profile_and_timeout_after_two_seconds() {
+    let _fixture = Fixture::new();
+    let held = op::lock_operations().unwrap();
+    let started = std::time::Instant::now();
+    assert_eq!(op::lock_operations_for_gui().unwrap_err(), "operations.busy");
+    assert!(started.elapsed() >= std::time::Duration::from_secs(2));
+    drop(held);
+
+    let held = op::lock_operations().unwrap();
+    let waiter = std::thread::spawn(op::lock_operations_for_gui);
+    std::thread::sleep(std::time::Duration::from_millis(350));
+    drop(held);
+    assert!(waiter.join().unwrap().is_ok());
+}
+
+#[test]
 fn force_rule_bypasses_regex_and_file_type_but_still_checks_size() {
     let f = Fixture::new();
     let outside = tempfile::tempdir().unwrap();

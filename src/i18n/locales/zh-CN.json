@@ -248,6 +248,7 @@
       "template": "请使用受支持的模板变量，不要包含路径分隔符、无效字符或保留名称。"
     },
     "errors": {
+      "operations.busy": "Mouzi 正忙，请稍后重试。",
       "preview.unchanged": "文件已在指定目标位置。",
       "preview.locked": "文件当前被占用。请关闭使用它的应用并刷新预览。",
       "preview.expired": "预览已过期或已执行。请刷新。",

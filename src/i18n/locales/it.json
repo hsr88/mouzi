@@ -248,6 +248,7 @@
       "template": "Usa un modello con segnaposto supportati, senza separatori di percorso, caratteri non validi o nomi riservati."
     },
     "errors": {
+      "operations.busy": "Mouzi è occupato. Riprova tra poco.",
       "preview.unchanged": "Già nella destinazione richiesta.",
       "preview.locked": "Il file è bloccato. Chiudi l'applicazione che lo usa e aggiorna l'anteprima.",
       "preview.expired": "L'anteprima è scaduta o è già stata applicata. Aggiornala.",

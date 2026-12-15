@@ -21,12 +21,33 @@ static PLANS: Lazy<Mutex<HashMap<String, CachedPlan>>> = Lazy::new(|| Mutex::new
 
 // The GUI and a headless command share the profile, but run in separate processes.
 pub(crate) fn lock_operations() -> Result<fs::File, String> {
-    let db = db::get_db();
-    let path = db
-        .lock()
-        .unwrap()
-        .path()
-        .map(|path| Path::new(path).with_file_name(".mouzi-operations.lock"))
+    let (file, path) = open_operations_lock()?;
+    file.lock()
+        .map_err(|error| format!("Could not lock profile at {}: {error}", path.display()))?;
+    Ok(file)
+}
+
+pub(crate) fn lock_operations_for_gui() -> Result<fs::File, String> {
+    let (file, path) = open_operations_lock()?;
+    let mut retries_left = 8;
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(file),
+            Err(fs::TryLockError::WouldBlock) if retries_left > 0 => {
+                retries_left -= 1;
+                std::thread::sleep(Duration::from_millis(250));
+            }
+            Err(fs::TryLockError::WouldBlock) => return Err("operations.busy".into()),
+            Err(fs::TryLockError::Error(error)) => {
+                return Err(format!("Could not lock profile at {}: {error}", path.display()));
+            }
+        }
+    }
+}
+
+fn open_operations_lock() -> Result<(fs::File, PathBuf), String> {
+    let path = db::opened_database_path()
+        .map(|path| path.with_file_name(".mouzi-operations.lock"))
         .ok_or("Could not locate the profile database")?;
     let file = fs::File::options()
         .read(true)
@@ -34,12 +55,8 @@ pub(crate) fn lock_operations() -> Result<fs::File, String> {
         .create(true)
         .truncate(false)
         .open(&path)
-        .and_then(|file| {
-            file.lock()?;
-            Ok(file)
-        })
         .map_err(|error| format!("Could not lock profile at {}: {error}", path.display()))?;
-    Ok(file)
+    Ok((file, path))
 }
 
 pub fn new_run_id() -> String {
@@ -398,7 +415,7 @@ fn watched_file(path: &Path) -> bool {
 }
 
 pub fn preview(paths: Option<Vec<String>>) -> Result<Preview, String> {
-    let _guard = lock_operations()?;
+    let _guard = lock_operations_for_gui()?;
     let paths = match paths {
         Some(paths) => paths.into_iter().map(PathBuf::from).collect::<Vec<_>>(),
         None => {
@@ -500,7 +517,7 @@ pub fn discard(id: &str) {
 }
 
 pub fn apply(id: &str, selected: &[String]) -> Result<Vec<OperationResult>, String> {
-    let _guard = lock_operations()?;
+    let _guard = lock_operations_for_gui()?;
     let plan = PLANS.lock().unwrap().remove(id).ok_or("preview.expired")?;
     if plan.created.elapsed() > Duration::from_secs(1800) {
         return Err("preview.expired".into());

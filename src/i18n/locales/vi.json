@@ -254,6 +254,7 @@
       "template": "Dùng mẫu với biến được hỗ trợ, không chứa dấu phân cách đường dẫn, ký tự không hợp lệ hoặc tên dành riêng."
     },
     "errors": {
+      "operations.busy": "Mouzi đang bận. Vui lòng thử lại sau giây lát.",
       "preview.unchanged": "Đã ở đích đến yêu cầu.",
       "preview.locked": "Tệp đang bị khóa. Đóng ứng dụng đang dùng tệp rồi làm mới bản xem trước.",
       "preview.expired": "Bản xem trước đã hết hạn hoặc đã được áp dụng. Hãy làm mới.",

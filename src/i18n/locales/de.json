@@ -248,6 +248,7 @@
       "template": "Verwende eine Dateinamenvorlage mit unterstützten Platzhaltern, ohne Pfadtrennzeichen, ungültige Zeichen oder reservierte Namen."
     },
     "errors": {
+      "operations.busy": "Mouzi ist gerade beschäftigt. Bitte versuche es gleich noch einmal.",
       "preview.unchanged": "Bereits am gewünschten Ziel.",
       "preview.locked": "Die Datei ist gesperrt. Schließe die Anwendung, die sie verwendet, und aktualisiere die Vorschau.",
       "preview.expired": "Die Vorschau ist abgelaufen oder wurde bereits angewendet. Aktualisiere sie.",

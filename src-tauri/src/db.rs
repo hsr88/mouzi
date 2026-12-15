@@ -144,7 +144,12 @@ pub struct ScheduleSettings {
     pub schedule_time_4: Option<String>,
 }
 
-static DB: OnceCell<Arc<Mutex<Connection>>> = OnceCell::new();
+struct Database {
+    connection: Arc<Mutex<Connection>>,
+    path: Option<PathBuf>,
+}
+
+static DB: OnceCell<Database> = OnceCell::new();
 
 pub(crate) fn database_path(app_dir: &Path) -> PathBuf {
     app_dir.join("mouzi.db")
@@ -199,8 +204,16 @@ fn check_force_rule_schema(conn: &Connection) -> Result<(), Box<dyn std::error::
 }
 
 fn set_connection(conn: Connection) -> SqliteResult<()> {
-    DB.set(Arc::new(Mutex::new(conn)))
-        .map_err(|_| rusqlite::Error::ExecuteReturnedResults)
+    let path = conn.path().map(PathBuf::from);
+    DB.set(Database {
+        connection: Arc::new(Mutex::new(conn)),
+        path,
+    })
+    .map_err(|_| rusqlite::Error::ExecuteReturnedResults)
+}
+
+pub(crate) fn opened_database_path() -> Option<&'static Path> {
+    DB.get()?.path.as_deref()
 }
 
 fn initialize_schema(conn: &Connection) -> SqliteResult<()> {
@@ -349,7 +362,10 @@ fn initialize_schema(conn: &Connection) -> SqliteResult<()> {
 }
 
 pub fn get_db() -> Arc<Mutex<Connection>> {
-    DB.get().expect("Database not initialized").clone()
+    DB.get()
+        .expect("Database not initialized")
+        .connection
+        .clone()
 }
 
 pub fn normalize_extensions(values: &[String]) -> Vec<String> {
