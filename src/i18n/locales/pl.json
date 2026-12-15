@@ -248,6 +248,7 @@
       "template": "Użyj obsługiwanych znaczników, bez separatorów ścieżek, niedozwolonych znaków i zastrzeżonych nazw."
     },
     "errors": {
+      "operations.busy": "Mouzi jest zajęte. Spróbuj ponownie za chwilę.",
       "preview.unchanged": "Plik jest już w miejscu docelowym.",
       "preview.locked": "Plik jest zablokowany. Zamknij używający go program i odśwież podgląd.",
       "preview.expired": "Podgląd wygasł lub został już wykonany. Odśwież go.",

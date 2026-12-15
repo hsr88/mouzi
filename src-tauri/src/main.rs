@@ -1,7 +1,11 @@
 // Prevents additional console window on Windows in release, DO NOT REMOVE!!
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-fn main() {
+fn main() -> std::process::ExitCode {
+    if let Some(exit_code) = mouzi_lib::cli::run_if_requested() {
+        return exit_code;
+    }
+
     // Work around WebKitGTK DMABuf renderer bug on Wayland.
     // Without this, GTK window creation fails with:
     //   "Error 71 (Protocol error) dispatching to Wayland display."
@@ -11,5 +15,6 @@ fn main() {
     if std::env::var("WEBKIT_DISABLE_DMABUF_RENDERER").is_err() {
         std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
     }
-    mouzi_lib::run()
+    mouzi_lib::run();
+    std::process::ExitCode::SUCCESS
 }

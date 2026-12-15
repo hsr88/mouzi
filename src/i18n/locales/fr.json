@@ -248,6 +248,7 @@
       "template": "Utilisez les variables prises en charge, sans séparateurs de chemin, caractères interdits ni noms réservés."
     },
     "errors": {
+      "operations.busy": "Mouzi est occupé. Réessayez dans un instant.",
       "preview.unchanged": "Déjà à la destination demandée.",
       "preview.locked": "Le fichier est verrouillé. Fermez l'application qui l'utilise et actualisez l'aperçu.",
       "preview.expired": "L'aperçu a expiré ou a déjà été appliqué. Actualisez-le.",

@@ -220,15 +220,21 @@ pub(crate) fn matches_rule(file: &FileInfo, rule: &Rule) -> bool {
     if !rule.enabled {
         return false;
     }
-
     let extensions = crate::db::normalize_extensions(&rule.extensions);
-    let ext_matches = extensions
+    extensions
         .iter()
-        .any(|ext| ext == "*" || (!file.extension.is_empty() && ext == &file.extension));
+        .any(|ext| ext == "*" || (!file.extension.is_empty() && ext == &file.extension))
+        && check_size_and_date(file, rule).is_ok()
+        && rule.pattern.as_deref().is_none_or(|pattern| {
+            pattern.is_empty() || Regex::new(pattern).is_ok_and(|regex| regex.is_match(&file.name))
+        })
+}
+
+pub(crate) fn check_size_and_date(file: &FileInfo, rule: &Rule) -> Result<(), &'static str> {
     if rule.options.min_size.is_some_and(|min| file.size < min)
         || rule.options.max_size.is_some_and(|max| file.size > max)
     {
-        return false;
+        return Err("The file size does not match the selected rule.");
     }
     if rule.options.modified_after.is_some() || rule.options.modified_before.is_some() {
         let Some(day) = fs::metadata(&file.path)
@@ -236,7 +242,7 @@ pub(crate) fn matches_rule(file: &FileInfo, rule: &Rule) -> bool {
             .and_then(|m| m.modified().ok())
             .map(|time| chrono::DateTime::<Utc>::from(time).date_naive())
         else {
-            return false;
+            return Err("The file modification date could not be read.");
         };
         for (value, after) in [
             (&rule.options.modified_after, true),
@@ -244,28 +250,16 @@ pub(crate) fn matches_rule(file: &FileInfo, rule: &Rule) -> bool {
         ] {
             if let Some(value) = value {
                 let Ok(bound) = chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d") else {
-                    return false;
+                    return Err("The selected rule has an invalid date limit.");
                 };
                 if (after && day < bound) || (!after && day > bound) {
-                    return false;
+                    return Err("The modification date does not match the selected rule.");
                 }
             }
         }
     }
 
-    let pattern_matches = if let Some(ref pattern) = rule.pattern {
-        if pattern.is_empty() {
-            true
-        } else {
-            Regex::new(pattern)
-                .map(|re| re.is_match(&file.name))
-                .unwrap_or(false)
-        }
-    } else {
-        true
-    };
-
-    ext_matches && pattern_matches
+    Ok(())
 }
 
 pub(crate) fn resolve_destination(destination: &str, file: &FileInfo) -> PathBuf {
@@ -346,11 +340,11 @@ pub fn execute_rule(file_info: &FileInfo, rule: &Rule) -> Result<Option<String>,
     Ok(dest.map(|p| p.to_string_lossy().to_string()))
 }
 
-pub fn process_file(
+pub(crate) fn process_file_locked(
     path: &Path,
     bypass_grace: bool,
 ) -> Result<Option<(Rule, Option<String>)>, String> {
-    process_file_in_run(
+    process_file_in_run_locked(
         path,
         bypass_grace,
         &crate::operations::new_run_id(),
@@ -364,7 +358,16 @@ pub fn process_file_in_run(
     run_id: &str,
     trigger: &str,
 ) -> Result<Option<(Rule, Option<String>)>, String> {
-    let _guard = crate::operations::OPERATION_LOCK.lock().unwrap();
+    let _guard = crate::operations::lock_operations()?;
+    process_file_in_run_locked(path, bypass_grace, run_id, trigger)
+}
+
+fn process_file_in_run_locked(
+    path: &Path,
+    bypass_grace: bool,
+    run_id: &str,
+    trigger: &str,
+) -> Result<Option<(Rule, Option<String>)>, String> {
     if ["automatic", "scheduled"].contains(&trigger)
         && !get_watched_folders()
             .map_err(|e| e.to_string())?
@@ -435,14 +438,25 @@ pub fn process_file_in_run(
     Ok(Some((rule, dest)))
 }
 
-pub fn manual_scan_folder(folder: &str) -> Result<Vec<(String, String, String)>, String> {
-    scan_folder_in_run(folder, &crate::operations::new_run_id(), "manual")
+pub(crate) fn scan_folder_locked(
+    folder: &str,
+    run_id: &str,
+    trigger: &str,
+) -> Result<Vec<(String, String, String)>, String> {
+    scan_folder(folder, |path| process_file_in_run_locked(path, true, run_id, trigger))
 }
 
 pub fn scan_folder_in_run(
     folder: &str,
     run_id: &str,
     trigger: &str,
+) -> Result<Vec<(String, String, String)>, String> {
+    scan_folder(folder, |path| process_file_in_run(path, true, run_id, trigger))
+}
+
+fn scan_folder(
+    folder: &str,
+    process: impl Fn(&Path) -> Result<Option<(Rule, Option<String>)>, String>,
 ) -> Result<Vec<(String, String, String)>, String> {
     let mut results = Vec::new();
     let entries = fs::read_dir(folder).map_err(|e| e.to_string())?;
@@ -469,7 +483,7 @@ pub fn scan_folder_in_run(
             eprintln!("[manual_scan] ignoring due to .mouziignore: {}", file_name);
             continue;
         }
-        match process_file_in_run(&path, true, run_id, trigger) {
+        match process(&path) {
             Ok(Some((rule, dest))) => {
                 let destination = dest.unwrap_or_default();
                 eprintln!(

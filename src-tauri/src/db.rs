@@ -1,8 +1,8 @@
 use chrono::{DateTime, Utc};
 use once_cell::sync::OnceCell;
-use rusqlite::{params, Connection, Result as SqliteResult};
+use rusqlite::{params, Connection, OpenFlags, Result as SqliteResult};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 // ---------------------------------------------------------------------------
@@ -144,12 +144,79 @@ pub struct ScheduleSettings {
     pub schedule_time_4: Option<String>,
 }
 
-static DB: OnceCell<Arc<Mutex<Connection>>> = OnceCell::new();
+struct Database {
+    connection: Arc<Mutex<Connection>>,
+    path: Option<PathBuf>,
+}
+
+static DB: OnceCell<Database> = OnceCell::new();
+
+pub(crate) fn database_path(app_dir: &Path) -> PathBuf {
+    app_dir.join("mouzi.db")
+}
 
 pub fn init_db(app_dir: PathBuf) -> SqliteResult<()> {
-    let db_path = app_dir.join("mouzi.db");
-    let conn = Connection::open(db_path)?;
+    let conn = Connection::open(database_path(&app_dir))?;
+    initialize_schema(&conn)?;
+    set_connection(conn)
+}
 
+pub(crate) fn open_database_for_force_rule(path: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    check_force_rule_schema(&conn)?;
+    Ok(set_connection(conn)?)
+}
+
+fn check_force_rule_schema(conn: &Connection) -> Result<(), Box<dyn std::error::Error>> {
+    // Check both rule lookup and history writes before any files can be moved or trashed.
+    let required_columns: &[(&str, &[&str])] = &[
+        (
+            "rules",
+            &[
+                "id", "name", "priority", "enabled", "extensions", "pattern", "destination",
+                "action", "folder_id", "notification_message", "normalize_extensions",
+                "extension_mappings", "options",
+            ],
+        ),
+        ("watched_folders", &["id", "path", "enabled", "mode", "only_new"]),
+        (
+            "action_logs",
+            &[
+                "timestamp", "source_path", "destination_path", "action", "file_name", "file_type",
+                "undone", "run_id", "trigger", "file_extension", "file_size", "fingerprint",
+            ],
+        ),
+        ("processed_files", &["path", "fingerprint", "restored"]),
+    ];
+    let mut statement = conn.prepare("SELECT name FROM pragma_table_info(?1)")?;
+    for (table, required) in required_columns {
+        let columns = statement
+            .query_map([table], |row| row.get::<_, String>(0))?
+            .collect::<SqliteResult<Vec<_>>>()?;
+        if required
+            .iter()
+            .any(|name| !columns.iter().any(|column| column.eq_ignore_ascii_case(name)))
+        {
+            return Err("The Mouzi profile needs a database update. Start this version of Mouzi once, then retry --force-rule.".into());
+        }
+    }
+    Ok(())
+}
+
+fn set_connection(conn: Connection) -> SqliteResult<()> {
+    let path = conn.path().map(PathBuf::from);
+    DB.set(Database {
+        connection: Arc::new(Mutex::new(conn)),
+        path,
+    })
+    .map_err(|_| rusqlite::Error::ExecuteReturnedResults)
+}
+
+pub(crate) fn opened_database_path() -> Option<&'static Path> {
+    DB.get()?.path.as_deref()
+}
+
+fn initialize_schema(conn: &Connection) -> SqliteResult<()> {
     conn.execute(
         "CREATE TABLE IF NOT EXISTS watched_folders (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -277,7 +344,7 @@ pub fn init_db(app_dir: PathBuf) -> SqliteResult<()> {
             [],
         )?;
     }
-    migrate_beta_schema(&conn)?;
+    migrate_beta_schema(conn)?;
     // Insert default settings if empty
     let count: i64 = conn.query_row("SELECT COUNT(*) FROM settings", [], |row| row.get(0))?;
 
@@ -291,14 +358,14 @@ pub fn init_db(app_dir: PathBuf) -> SqliteResult<()> {
     if env!("CARGO_PKG_VERSION").contains("beta") && count == 0 {
         conn.execute("UPDATE settings SET autostart=0, auto_update_enabled=0", [])?;
     }
-    DB.set(Arc::new(Mutex::new(conn)))
-        .map_err(|_| rusqlite::Error::ExecuteReturnedResults)?;
-
     Ok(())
 }
 
 pub fn get_db() -> Arc<Mutex<Connection>> {
-    DB.get().expect("Database not initialized").clone()
+    DB.get()
+        .expect("Database not initialized")
+        .connection
+        .clone()
 }
 
 pub fn normalize_extensions(values: &[String]) -> Vec<String> {
@@ -351,6 +418,26 @@ fn migrate_beta_schema(conn: &Connection) -> SqliteResult<()> {
 #[cfg(test)]
 mod migration_tests {
     use super::*;
+
+    #[test]
+    fn force_rule_requires_migrated_rules_and_history() {
+        let conn = Connection::open_in_memory().unwrap();
+        initialize_schema(&conn).unwrap();
+        check_force_rule_schema(&conn).unwrap();
+
+        for missing_schema in [
+            "ALTER TABLE rules DROP COLUMN options",
+            "ALTER TABLE action_logs DROP COLUMN trigger",
+            "DROP TABLE processed_files",
+        ] {
+            conn.execute(missing_schema, []).unwrap();
+            let error = check_force_rule_schema(&conn).unwrap_err();
+            assert!(error.to_string().contains("Start this version of Mouzi once"));
+
+            initialize_schema(&conn).unwrap();
+            check_force_rule_schema(&conn).unwrap();
+        }
+    }
 
     #[test]
     fn upgrade_preserves_existing_rows_and_is_repeatable() {
@@ -538,9 +625,46 @@ pub fn insert_default_rules(_folder_path: &str) -> SqliteResult<()> {
 pub fn get_rules() -> SqliteResult<Vec<Rule>> {
     let db = get_db();
     let conn = db.lock().unwrap();
-    let mut stmt = conn.prepare(
-        "SELECT id, name, priority, enabled, extensions, pattern, destination, action, folder_id, notification_message, normalize_extensions, extension_mappings, options FROM rules ORDER BY priority, id"
-    )?;
+    query_rules(&conn)
+}
+
+// Defaults for the rule columns added by initialize_schema and migrate_beta_schema.
+const MIGRATED_RULE_COLUMNS: [(&str, &str); 4] = [
+    ("notification_message", "NULL"),
+    ("normalize_extensions", "0"),
+    ("extension_mappings", "'jpeg:jpg'"),
+    ("options", "'{}'"),
+];
+
+pub(crate) fn get_rules_read_only(path: &Path) -> SqliteResult<Vec<Rule>> {
+    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let columns = conn
+        .prepare("PRAGMA table_info(rules)")?
+        .query_map([], |row| row.get::<_, String>(1))?
+        .collect::<SqliteResult<Vec<_>>>()?;
+    let fields = MIGRATED_RULE_COLUMNS.map(|(column, default)| {
+        if columns.iter().any(|name| name.eq_ignore_ascii_case(column)) {
+            column
+        } else {
+            default
+        }
+    });
+    query_rules_with_fields(&conn, fields)
+}
+
+fn query_rules(conn: &Connection) -> SqliteResult<Vec<Rule>> {
+    query_rules_with_fields(conn, MIGRATED_RULE_COLUMNS.map(|(column, _)| column))
+}
+
+fn query_rules_with_fields(
+    conn: &Connection,
+    [notification, normalize, mappings, options]: [&str; 4],
+) -> SqliteResult<Vec<Rule>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT id, name, priority, enabled, extensions, pattern, destination, action, folder_id,
+                {notification}, {normalize}, {mappings}, {options}
+         FROM rules ORDER BY priority, id"
+    ))?;
 
     let rules = stmt
         .query_map([], |row| {
@@ -815,4 +939,104 @@ pub fn clear_logs() -> SqliteResult<()> {
     let conn = db.lock().unwrap();
     conn.execute("DELETE FROM action_logs", [])?;
     Ok(())
+}
+
+#[cfg(test)]
+mod rule_query_tests {
+    use super::*;
+
+    fn rule(name: &str, priority: i32, enabled: bool) -> Rule {
+        serde_json::from_value(serde_json::json!({
+            "id": null, "name": name, "priority": priority, "enabled": enabled,
+            "extensions": [" .PDF, pdf, TXT "], "pattern": "^Invoice",
+            "destination": "Invoices", "action": "move", "folder_id": 0,
+            "options": { "min_size": 3 }
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn read_only_query_includes_disabled_rules_in_priority_and_id_order() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = database_path(directory.path());
+        let conn = Connection::open(&path).unwrap();
+        initialize_schema(&conn).unwrap();
+        insert_rule(&conn, &rule("Later", 5, true)).unwrap();
+        insert_rule(&conn, &rule("Rechnungen Größe", 1, false)).unwrap();
+        insert_rule(&conn, &rule("Same priority", 1, true)).unwrap();
+        let before = std::fs::read(&path).unwrap();
+        let rules = get_rules_read_only(&path).unwrap();
+        assert_eq!(
+            rules.iter().map(|rule| rule.id.unwrap()).collect::<Vec<_>>(),
+            vec![2, 3, 1]
+        );
+        assert_eq!(rules[0].name, "Rechnungen Größe");
+        assert!(!rules[0].enabled);
+        assert_eq!(rules[0].extensions, vec!["pdf", "txt"]);
+        assert_eq!(rules[0].pattern.as_deref(), Some("^Invoice"));
+        assert_eq!(rules[0].options.min_size, Some(3));
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
+
+    #[test]
+    fn read_only_rules_match_migrated_legacy_profiles() {
+        for with_notification_and_extension_settings in [false, true] {
+            let directory = tempfile::tempdir().unwrap();
+            let path = database_path(directory.path());
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE rules (
+                    id INTEGER PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    priority INTEGER NOT NULL,
+                    enabled INTEGER NOT NULL,
+                    extensions TEXT NOT NULL,
+                    pattern TEXT,
+                    destination TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    folder_id INTEGER NOT NULL
+                );
+                INSERT INTO rules VALUES (7, 'Legacy PDF', 3, 0, '.PDF,pdf', '^Invoice', 'Invoices', 'move', 0);",
+            )
+            .unwrap();
+            if with_notification_and_extension_settings {
+                conn.execute_batch(
+                    "ALTER TABLE rules ADD COLUMN notification_message TEXT;
+                    ALTER TABLE rules ADD COLUMN normalize_extensions INTEGER NOT NULL DEFAULT 0;
+                    ALTER TABLE rules ADD COLUMN extension_mappings TEXT NOT NULL DEFAULT 'jpeg:jpg';
+                    UPDATE rules SET notification_message='Archived', normalize_extensions=1, extension_mappings='tif:tiff';",
+                )
+                .unwrap();
+            }
+            drop(conn);
+
+            let before = std::fs::read(&path).unwrap();
+            let read_only_rules = get_rules_read_only(&path).unwrap();
+            assert_eq!(read_only_rules.len(), 1);
+            assert_eq!(std::fs::read(&path).unwrap(), before);
+
+            let conn = Connection::open(&path).unwrap();
+            initialize_schema(&conn).unwrap();
+            assert_eq!(
+                serde_json::to_value(read_only_rules).unwrap(),
+                serde_json::to_value(query_rules(&conn).unwrap()).unwrap()
+            );
+        }
+    }
+
+    #[test]
+    fn read_only_query_does_not_create_or_migrate_a_database() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = database_path(directory.path());
+        assert!(get_rules_read_only(&path).is_err());
+        assert!(!path.exists());
+
+        let conn = Connection::open(&path).unwrap();
+        conn.execute("CREATE TABLE rules(id INTEGER PRIMARY KEY, name TEXT)", [])
+            .unwrap();
+        drop(conn);
+        let before = std::fs::read(&path).unwrap();
+        assert!(get_rules_read_only(&path).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
 }
