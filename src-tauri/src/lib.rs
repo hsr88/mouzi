@@ -74,13 +74,11 @@ pub fn run() {
                     }
                 }
             }
-            // Bring popup window to focus
-            if let Some(window) = app.get_webview_window("popup") {
-                let _ = window.show();
-                let _ = window.set_focus();
-            } else if let Some(window) = app.get_webview_window("settings") {
-                let _ = window.show();
-                let _ = window.set_focus();
+            // Keep popup priority and restore minimized windows on activation.
+            if app.get_webview_window("popup").is_some() {
+                tray::show_popup_window(app);
+            } else if app.get_webview_window("settings").is_some() {
+                tray::show_settings_window(app);
             }
         }))
         .manage(AppState {
