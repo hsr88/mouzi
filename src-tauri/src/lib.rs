@@ -74,14 +74,7 @@ pub fn run() {
                     }
                 }
             }
-            // Bring popup window to focus
-            if let Some(window) = app.get_webview_window("popup") {
-                let _ = window.show();
-                let _ = window.set_focus();
-            } else if let Some(window) = app.get_webview_window("settings") {
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
+            tray::focus_existing_window(app);
         }))
         .manage(AppState {
             watcher: Arc::new(Mutex::new(FolderWatcher::new(

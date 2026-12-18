@@ -1,5 +1,6 @@
 use crate::db::get_settings;
 use crate::i18n::TrayI18n;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager};
@@ -77,56 +78,108 @@ fn tray_lang(_app: &AppHandle) -> String {
         .unwrap_or_else(|_| "en".to_string())
 }
 
-pub fn show_popup_window(app: &AppHandle) {
-    let i18n = TrayI18n::new(&tray_lang(app));
-    if let Some(window) = app.get_webview_window("popup") {
-        #[cfg(target_os = "macos")]
-        position_popup(app, &window);
-        let _ = window.show();
-        let _ = window.set_focus();
-    } else {
-        #[cfg(target_os = "macos")]
-        let window = tauri::WebviewWindowBuilder::new(
-            app,
-            "popup",
-            tauri::WebviewUrl::App("/#/popup".into()),
-        )
-        .title(i18n.get("popup_title"))
-        .inner_size(300.0, 420.0)
-        .decorations(false)
-        .always_on_top(true)
-        .shadow(false)
-        .build();
+// WebView2 can deadlock if build() runs in a synchronous IPC or tray callback.
+// Claim the label before dispatch and keep lookup and creation on the same worker.
+struct Opening(&'static AtomicBool);
 
-        #[cfg(not(target_os = "macos"))]
-        let window = tauri::WebviewWindowBuilder::new(
-            app,
-            "popup",
-            tauri::WebviewUrl::App("/#/popup".into()),
-        )
-        .title(i18n.get("popup_title"))
-        .inner_size(300.0, 420.0)
-        .decorations(false)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .shadow(false)
-        .build();
-
-        if let Ok(win) = window {
-            #[cfg(target_os = "macos")]
-            {
-                position_popup(app, &win);
-                let popup = win.clone();
-                win.on_window_event(move |event| {
-                    if matches!(event, tauri::WindowEvent::Focused(false)) {
-                        let _ = popup.hide();
-                    }
-                });
-            }
-            let _ = win.show();
-            let _ = win.set_focus();
-        }
+impl Opening {
+    fn claim(flag: &'static AtomicBool) -> Option<Self> {
+        flag.compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .ok()
+            .map(|_| Self(flag))
     }
+}
+
+impl Drop for Opening {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+fn show_window(
+    app: &AppHandle,
+    label: &'static str,
+    opening: &'static AtomicBool,
+    create: fn(&AppHandle) -> tauri::Result<tauri::WebviewWindow>,
+) {
+    let Some(claim) = Opening::claim(opening) else {
+        return;
+    };
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _claim = claim;
+        let window = match app.get_webview_window(label) {
+            Some(window) => window,
+            None => match create(&app) {
+                Ok(window) => window,
+                Err(error) => {
+                    eprintln!("[tray] failed to create {label} window: {error}");
+                    return;
+                }
+            },
+        };
+        present_window(&window);
+    });
+}
+
+// Plain second-instance activation should never create a new window.
+pub fn focus_existing_window(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Some(window) = app
+            .get_webview_window("popup")
+            .or_else(|| app.get_webview_window("settings"))
+        {
+            present_window(&window);
+        }
+    });
+}
+
+fn present_window(window: &tauri::WebviewWindow) {
+    let label = window.label();
+    #[cfg(target_os = "macos")]
+    if label == "popup" {
+        position_popup(window.app_handle(), window);
+    }
+    if let Err(error) = window.show().and_then(|_| {
+        if window.is_minimized()? {
+            window.unminimize()?;
+        }
+        window.set_focus()
+    }) {
+        eprintln!("[tray] failed to present {label} window: {error}");
+    }
+}
+
+pub fn show_popup_window(app: &AppHandle) {
+    static OPENING: AtomicBool = AtomicBool::new(false);
+    show_window(app, "popup", &OPENING, |app| {
+        let i18n = TrayI18n::new(&tray_lang(app));
+        let builder = tauri::WebviewWindowBuilder::new(
+            app,
+            "popup",
+            tauri::WebviewUrl::App("/#/popup".into()),
+        )
+        .title(i18n.get("popup_title"))
+        .inner_size(300.0, 420.0)
+        .decorations(false)
+        .always_on_top(true)
+        .shadow(false);
+        #[cfg(not(target_os = "macos"))]
+        let builder = builder.skip_taskbar(true);
+
+        let window = builder.build()?;
+        #[cfg(target_os = "macos")]
+        {
+            let popup = window.clone();
+            window.on_window_event(move |event| {
+                if matches!(event, tauri::WindowEvent::Focused(false)) {
+                    let _ = popup.hide();
+                }
+            });
+        }
+        Ok(window)
+    });
 }
 
 #[cfg(target_os = "macos")]
@@ -172,12 +225,10 @@ pub fn update_tray_tooltip(app: &AppHandle, count: usize) {
 }
 
 pub fn show_settings_window(app: &AppHandle) {
-    let i18n = TrayI18n::new(&tray_lang(app));
-    if let Some(window) = app.get_webview_window("settings") {
-        let _ = window.show();
-        let _ = window.set_focus();
-    } else {
-        let window = tauri::WebviewWindowBuilder::new(
+    static OPENING: AtomicBool = AtomicBool::new(false);
+    show_window(app, "settings", &OPENING, |app| {
+        let i18n = TrayI18n::new(&tray_lang(app));
+        tauri::WebviewWindowBuilder::new(
             app,
             "settings",
             tauri::WebviewUrl::App("/#/settings".into()),
@@ -185,11 +236,26 @@ pub fn show_settings_window(app: &AppHandle) {
         .title(i18n.get("settings_title"))
         .inner_size(900.0, 650.0)
         .min_inner_size(700.0, 500.0)
-        .build();
+        .build()
+    });
+}
 
-        if let Ok(win) = window {
-            let _ = win.show();
-            let _ = win.set_focus();
-        }
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn overlapping_opens_are_coalesced_until_the_worker_returns() {
+        static SETTINGS: AtomicBool = AtomicBool::new(false);
+        static POPUP: AtomicBool = AtomicBool::new(false);
+        let opening = Opening::claim(&SETTINGS).unwrap();
+        std::thread::spawn(|| {
+            assert!(Opening::claim(&SETTINGS).is_none());
+            assert!(Opening::claim(&POPUP).is_some());
+        })
+        .join()
+        .unwrap();
+        drop(opening);
+        assert!(Opening::claim(&SETTINGS).is_some());
     }
 }
