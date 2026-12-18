@@ -118,19 +118,37 @@ fn show_window(
                 }
             },
         };
-        #[cfg(target_os = "macos")]
-        if label == "popup" {
-            position_popup(&app, &window);
-        }
-        if let Err(error) = window.show().and_then(|_| {
-            if window.is_minimized()? {
-                window.unminimize()?;
-            }
-            window.set_focus()
-        }) {
-            eprintln!("[tray] failed to present {label} window: {error}");
+        present_window(&window);
+    });
+}
+
+// Plain second-instance activation should never create a new window.
+pub fn focus_existing_window(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Some(window) = app
+            .get_webview_window("popup")
+            .or_else(|| app.get_webview_window("settings"))
+        {
+            present_window(&window);
         }
     });
+}
+
+fn present_window(window: &tauri::WebviewWindow) {
+    let label = window.label();
+    #[cfg(target_os = "macos")]
+    if label == "popup" {
+        position_popup(window.app_handle(), window);
+    }
+    if let Err(error) = window.show().and_then(|_| {
+        if window.is_minimized()? {
+            window.unminimize()?;
+        }
+        window.set_focus()
+    }) {
+        eprintln!("[tray] failed to present {label} window: {error}");
+    }
 }
 
 pub fn show_popup_window(app: &AppHandle) {

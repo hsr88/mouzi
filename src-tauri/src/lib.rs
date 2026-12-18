@@ -74,12 +74,7 @@ pub fn run() {
                     }
                 }
             }
-            // Keep popup priority and restore minimized windows on activation.
-            if app.get_webview_window("popup").is_some() {
-                tray::show_popup_window(app);
-            } else if app.get_webview_window("settings").is_some() {
-                tray::show_settings_window(app);
-            }
+            tray::focus_existing_window(app);
         }))
         .manage(AppState {
             watcher: Arc::new(Mutex::new(FolderWatcher::new(
