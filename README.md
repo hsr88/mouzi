@@ -186,7 +186,7 @@ Rules are evaluated top-to-bottom. The first rule that matches a file wins.
 | Condition | Example Match |
 |-----------|---------------|
 | Extensions | `jpg`, `png`, `gif` |
-| Regex pattern | `.*faktura.*` matches `faktura_2025.pdf` |
+| Regex pattern | `.*invoice.*` matches `invoice_2025.pdf` |
 
 **Destination path placeholders:**
 ```
@@ -305,9 +305,11 @@ Rule testing and duplication, modification-age conditions, filename cleanup and 
 
 ### Upcoming
 
-- [ ] Optional archive-content rules: sort whole archives by the file extensions inside them, starting with ZIP file lists without extracting files. Include scan limits and safeguards for unreadable archives; nested archives are outside the initial scope. Tracked in [#70](https://github.com/hsr88/mouzi/issues/70), with no target version or release date set.
-- [ ] Optional recursive folder watching: monitor a folder and its subfolders, with safeguards against reprocessing files in destination folders and creating move loops. Planned, with no release date set.
-- [ ] Optional screenshot cleanup: move screenshots older than a chosen number of days from system and custom screenshot folders to the Recycle Bin
+- [ ] **Recursive folder watching** · Let users opt in to watching subfolders. Skip destination folders to prevent files from moving in loops. See [#52](https://github.com/hsr88/mouzi/issues/52).
+- [ ] **Sort ZIP archives by their contents** · Use the file extensions inside each ZIP to sort the whole archive without extracting it. Limit the scan and fall back to normal archive rules if it can't finish. Skip nested archives. See [#70](https://github.com/hsr88/mouzi/issues/70).
+- [ ] **Optional screenshot cleanup** · Preview screenshots older than a chosen number of days in system or custom folders, then move them to the Recycle Bin or Trash.
+- [ ] **Lower memory use when idle** · Measure how much RAM Mouzi can save on Windows by releasing unused windows while folder monitoring, scheduled runs and the tray menu stay active. See [#60](https://github.com/hsr88/mouzi/issues/60).
+- [ ] **Windows 10 download checks** · Retest installer downloads in Chrome to confirm Mouzi waits for the browser and virus scanner to finish. See [#71](https://github.com/hsr88/mouzi/issues/71).
 - [ ] npm wrapper (`npm install -g mouzi`) for cross-platform CLI install
 - [ ] Local AI tagging (ONNX runtime for content classification)
 - [ ] Rule learning from user manual moves
