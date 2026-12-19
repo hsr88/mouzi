@@ -1,6 +1,7 @@
 pub mod archive;
 #[cfg(test)]
 mod beta_tests;
+pub mod cli;
 pub mod commands;
 pub mod db;
 pub mod i18n;
@@ -16,6 +17,7 @@ use commands::*;
 use db::{init_db, FOLDER_MODE_SILENT};
 use directories::ProjectDirs;
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 #[cfg(target_os = "macos")]
@@ -32,6 +34,15 @@ pub struct AppState {
     pub scheduler: scheduler::Scheduler,
     pub review_request: Mutex<Option<Vec<String>>>,
     pub add_folder_request: Mutex<Option<String>>,
+}
+
+pub(crate) fn app_data_dir() -> Option<PathBuf> {
+    let app_name = if env!("CARGO_PKG_VERSION").contains("beta") {
+        "mouzi-beta"
+    } else {
+        "mouzi"
+    };
+    ProjectDirs::from("cc", "mouzi", app_name).map(|dirs| dirs.data_dir().to_path_buf())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -110,10 +121,7 @@ pub fn run() {
 
             // Initialize database
             let beta = env!("CARGO_PKG_VERSION").contains("beta");
-            if let Some(proj_dirs) =
-                ProjectDirs::from("cc", "mouzi", if beta { "mouzi-beta" } else { "mouzi" })
-            {
-                let data_dir = proj_dirs.data_dir().to_path_buf();
+            if let Some(data_dir) = app_data_dir() {
                 std::fs::create_dir_all(&data_dir).ok();
                 init_db(data_dir.clone()).expect("Failed to initialize database");
             }
