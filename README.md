@@ -175,6 +175,8 @@ from an older release.
 4. **Right-click** the tray icon for the menu: `Organize Now`, `Settings`, `Quit`.
 5. Drop a file into your `Downloads` folder and watch it disappear into the right subfolder within 2 seconds.
 
+If your Linux desktop doesn't show AppIndicator icons, run `./Mouzi_*.AppImage --settings` or `mouzi --settings` to open Settings directly.
+
 ---
 
 ## ⚙️ How Rules Work

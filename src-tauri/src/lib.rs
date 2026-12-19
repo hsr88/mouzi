@@ -49,6 +49,13 @@ pub fn run() {
             Some(vec!["--autostart"]),
         ))
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if integration::settings_requested(&args) {
+                if let Some(window) = app.get_webview_window("settings") {
+                    let _ = window.unminimize();
+                }
+                tray::show_settings_window(app);
+                return;
+            }
             if integration::handle_folder_args(app, &args) {
                 return;
             }
@@ -129,17 +136,36 @@ pub fn run() {
                 false
             };
 
-            // Setup system tray
+            let args: Vec<String> = std::env::args().collect();
+            let settings_requested = integration::settings_requested(&args);
+            let autostart = args.iter().skip(1).any(|arg| arg == "--autostart");
             let tray_lang = db::get_settings()
                 .map(|s| s.language)
                 .unwrap_or_else(|_| "en".to_string());
-            tray::setup_tray(&app_handle, &tray_lang)?;
 
-            // Test builds open Settings on normal launches; autostart stays quiet.
-            if (is_first_run || beta) && !std::env::args().any(|arg| arg == "--autostart") {
+            #[cfg(target_os = "linux")]
+            let tray_unavailable = if settings_requested {
+                true
+            } else {
+                use std::panic::{catch_unwind, AssertUnwindSafe};
+
+                // The AppIndicator loader panics if neither shared library is installed.
+                let setup = || tray::setup_tray(&app_handle, &tray_lang);
+                catch_unwind(AssertUnwindSafe(setup))
+                    .unwrap_or_else(|_| Err("tray initialization panicked".into()))
+                    .inspect_err(|err| eprintln!("Failed to set up system tray: {err}"))
+                    .is_err()
+            };
+            #[cfg(not(target_os = "linux"))]
+            let tray_unavailable = {
+                tray::setup_tray(&app_handle, &tray_lang)?;
+                false
+            };
+
+            if settings_requested || ((tray_unavailable || is_first_run || beta) && !autostart) {
                 tray::show_settings_window(&app_handle);
             }
-            integration::handle_folder_args(&app_handle, &std::env::args().collect::<Vec<_>>());
+            integration::handle_folder_args(&app_handle, &args);
 
             // Sync autostart with user settings
             if let Ok(settings) = db::get_settings() {
