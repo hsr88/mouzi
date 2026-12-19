@@ -13,9 +13,11 @@
 </p>
 
 <p align="center">
-  <a href="https://apps.microsoft.com/detail/9N4GMH0PL58R"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Buy in Microsoft Store and support Mouzi development" width="234" height="64" align="middle" /></a>
-  &nbsp;&nbsp;
-  <a href="https://sourceforge.net/projects/mozui/files/latest/download"><img src="https://a.fsdn.com/con/app/sf-download-button" alt="Download Mouzi for free from SourceForge" width="368" height="64" align="middle" /></a>
+  <a href="https://apps.microsoft.com/detail/9N4GMH0PL58R"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Buy in Microsoft Store and support Mouzi development" width="276" height="75" /></a>
+</p>
+
+<p align="center">
+  <a href="https://sourceforge.net/projects/mozui/files/latest/download"><img src="https://a.fsdn.com/con/app/sf-download-button" alt="Download Mouzi for free from SourceForge" width="207" height="36" /></a>
 </p>
 
 <p align="center">
@@ -33,8 +35,6 @@
 
 <p align="center">
   <a href="https://trendshift.io/repositories/36929?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-36929"><img src="https://trendshift.io/api/badge/trendshift/repositories/36929/daily?language=Astro" alt="hsr88/mouzi | Trendshift daily ranking for Astro" width="250" height="55" align="middle" /></a>
-  &nbsp;&nbsp;
-  <a href="https://gitgem.org/github/hsr88/mouzi"><img src="https://gitgem.org/api/badge/github/hsr88/mouzi.svg" alt="Mouzi on GitGem" align="middle" /></a>
 </p>
 
 ---
