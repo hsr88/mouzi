@@ -189,6 +189,10 @@ impl FolderWatcher {
                     // when the user clicks the notification (Windows activates the app)
                     *pending_open_folder.lock().unwrap() = Some(last_dest_folder.clone());
 
+                    let notification_title = match crate::db::get_settings().ok().map(|s| s.language).as_deref() {
+                        Some("zh-CN") => "Mouzi – 点击打开文件夹",
+                        _ => "Mouzi – click to open folder",
+                    };
                     let body = if organized_count == 1 {
                         last_notification_message
                             .clone()
@@ -209,7 +213,7 @@ impl FolderWatcher {
                         let body_clone = body.clone();
                         let _ = std::thread::spawn(move || {
                             let _ = tauri_winrt_notification::Toast::new("cc.mouzi.beta")
-                                .title("Mouzi – click to open folder")
+                                .title(notification_title)
                                 .text1(&body_clone)
                                 .on_activated(move |_action| {
                                     // Open the folder in Explorer robustly
@@ -227,7 +231,7 @@ impl FolderWatcher {
                         let _ = handle
                             .notification()
                             .builder()
-                            .title("Mouzi – click to open folder")
+                            .title(notification_title)
                             .body(body)
                             .extra("destFolder", last_dest_folder)
                             .show();
