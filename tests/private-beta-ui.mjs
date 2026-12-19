@@ -131,7 +131,7 @@ try {
     await page.getByLabel('Name', { exact: true }).fill(ruleName + ' draft');
     await page.getByLabel('File age since last change').selectOption('newer');
     await page.getByLabel('Number', { exact: true }).fill('2');
-    await page.getByLabel('Unit', { exact: true }).selectOption('months');
+    await page.getByRole('combobox', { name: 'Unit', exact: true }).selectOption('months');
     await page.getByLabel('Date for destination folders').selectOption('modified');
     await page.getByLabel('Clean up the name and spacing').check();
     await page.getByLabel('Letter case').selectOption('lower');
