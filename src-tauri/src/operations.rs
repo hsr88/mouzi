@@ -39,7 +39,10 @@ pub(crate) fn lock_operations_for_gui() -> Result<fs::File, String> {
             }
             Err(fs::TryLockError::WouldBlock) => return Err("operations.busy".into()),
             Err(fs::TryLockError::Error(error)) => {
-                return Err(format!("Could not lock profile at {}: {error}", path.display()));
+                return Err(format!(
+                    "Could not lock profile at {}: {error}",
+                    path.display()
+                ));
             }
         }
     }
@@ -117,6 +120,7 @@ pub fn validate_template(template: &str) -> Result<(), String> {
         "{year}",
         "{month}",
         "{day}",
+        "{quarter}",
     ] {
         sample = sample.replace(token, "sample");
     }
@@ -126,7 +130,7 @@ pub fn validate_template(template: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn safe_filename(name: &str) -> bool {
+pub(crate) fn safe_filename(name: &str) -> bool {
     let stem = name.split('.').next().unwrap_or_default().to_uppercase();
     !name.is_empty()
         && name.len() <= 240
@@ -159,21 +163,14 @@ pub fn destination_for(
     if ["delete", "ignore"].contains(&rule.action.as_str()) {
         return Ok(None);
     }
-    let output = rules::output_file_info(file, rule);
     let parent = file.path.parent().ok_or("Missing parent folder")?;
     let (folder, name) = if rule.action == "rename" {
         let stem = file.path.file_stem().unwrap_or_default().to_string_lossy();
         let extension = file.path.extension().unwrap_or_default().to_string_lossy();
-        let now = Utc::now();
-        let name = rule
-            .options
-            .rename_template
+        let name = crate::rule_tools::render_date(&rule.options.rename_template, Utc::now())
             .replace("{stem}", &stem)
             .replace("{filename}", &file.name)
-            .replace("{extension}", &extension)
-            .replace("{year}", &now.format("%Y").to_string())
-            .replace("{month}", &now.format("%m").to_string())
-            .replace("{day}", &now.format("%d").to_string());
+            .replace("{extension}", &extension);
         let name = if extension.is_empty() {
             name.trim_end_matches('.').to_string()
         } else {
@@ -184,7 +181,11 @@ pub fn destination_for(
         }
         (parent.to_path_buf(), name)
     } else {
-        let folder = rules::resolve_destination(&rule.destination, &output);
+        let mut output = rules::output_file_info(file, rule);
+        if let Some(cleanup) = &rule.options.cleanup {
+            output.name = cleanup.apply(&output.name)?;
+        }
+        let folder = rules::resolve_destination(rule, &output)?;
         (
             if folder.is_absolute() {
                 folder

@@ -21,7 +21,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
-import { PRIVATE_BETA } from "../build";
+import { UPDATER_DISABLED } from "../build";
 
 function getIconForType(typeName: string) {
   const lower = typeName.toLowerCase();
@@ -116,7 +116,7 @@ export default function Popup() {
   }, [loadLogs, loadStats, loadFolders, loadSettings, getPendingFiles]);
 
   useEffect(() => {
-    if (!settings?.auto_update_enabled || PRIVATE_BETA) return;
+    if (!settings?.auto_update_enabled || UPDATER_DISABLED) return;
     check()
       .then((update) => setAvailableUpdate(update))
       .catch((error) => console.error("[updater] automatic check failed:", error));

@@ -1,9 +1,14 @@
 [package]
 name = "mouzi"
-version = "0.2.1"
+version = "0.3.0"
 description = "Mouzi - Intelligent file organizer for Windows"
 authors = ["mouzi"]
 edition = "2021"
+
+[features]
+msix-store = ["dep:store-windows"]
+msix-test = ["msix-store"]
+download-test = ["msix-test"]
 
 [lib]
 name = "mouzi_lib"
@@ -26,6 +31,7 @@ directories = "5"
 once_cell = "1"
 thiserror = "1"
 regex = "1"
+unicode-normalization = "0.1"
 log = "0.4"
 sys-locale = "0.3"
 tauri-plugin-autostart = "2.5.1"
@@ -41,6 +47,7 @@ tauri-plugin-process = "2"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 tauri-winrt-notification = "0.7.2"
+store-windows = { package = "windows", version = "0.61.3", optional = true, features = ["ApplicationModel", "Win32_UI_WindowsAndMessaging"] }
 windows = { version = "0.56", features = ["Win32_System_Com", "Win32_UI_Shell"] }
 windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_System_Console"] }
 

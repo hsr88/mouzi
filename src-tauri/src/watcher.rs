@@ -29,6 +29,36 @@ struct PendingFile {
     scheduled: Instant,
 }
 
+fn retry_pending(pending: &Mutex<Vec<PendingFile>>, path: PathBuf) {
+    let mut queue = pending.lock().unwrap();
+    // Keep a newer file event's deadline if it arrived during processing.
+    if !queue.iter().any(|entry| entry.path == path) {
+        queue.push(PendingFile {
+            path,
+            scheduled: Instant::now() + Duration::from_secs(5),
+        });
+    }
+}
+
+#[cfg(test)]
+mod retry_tests {
+    use super::*;
+
+    #[test]
+    fn deferred_files_are_requeued_without_shortening_a_newer_event_deadline() {
+        let queue = Mutex::new(Vec::new());
+        let path = PathBuf::from("download.exe");
+        retry_pending(&queue, path.clone());
+        assert_eq!(queue.lock().unwrap().len(), 1);
+        let later = Instant::now() + Duration::from_secs(43200);
+        queue.lock().unwrap()[0].scheduled = later;
+        retry_pending(&queue, path);
+        let queue = queue.lock().unwrap();
+        assert_eq!(queue.len(), 1);
+        assert_eq!(queue[0].scheduled, later);
+    }
+}
+
 pub struct FolderWatcher {
     watchers: HashMap<String, RecommendedWatcher>,
     pending: Arc<Mutex<Vec<PendingFile>>>,
@@ -107,14 +137,11 @@ impl FolderWatcher {
                         if should_skip {
                             continue;
                         }
-                        // Files in the pending queue have already waited for the grace period,
-                        // so we bypass the grace check here to avoid files being skipped forever
-                        // if their modification time changes while queued.
                         if crate::operations::suspicious_name(&path) {
                             let _ = handle.emit("file-warning", path.to_string_lossy().to_string());
                             continue;
                         }
-                        match process_file_in_run(&path, true, &run_id, "automatic") {
+                        match process_file_in_run(&path, false, &run_id, "automatic") {
                             Ok(Some((rule, dest))) => {
                                 let file_name = path
                                     .file_name()
@@ -168,7 +195,17 @@ impl FolderWatcher {
                                     }),
                                 );
                             }
-                            Ok(None) => {}
+                            Ok(None) => {
+                                let (grace, lock_check) = crate::db::get_settings()
+                                    .map(|s| (s.grace_period_seconds, s.lock_check_enabled))
+                                    .unwrap_or((300, true));
+                                if path.is_file()
+                                    && (!crate::rules::check_grace_period(&path, grace)
+                                        || (lock_check && crate::rules::is_file_locked(&path)))
+                                {
+                                    retry_pending(&pending, path.clone());
+                                }
+                            }
                             Err(e) => {
                                 let _ = handle.emit(
                                     "file-organized",
@@ -189,7 +226,11 @@ impl FolderWatcher {
                     // when the user clicks the notification (Windows activates the app)
                     *pending_open_folder.lock().unwrap() = Some(last_dest_folder.clone());
 
-                    let notification_title = match crate::db::get_settings().ok().map(|s| s.language).as_deref() {
+                    let notification_title = match crate::db::get_settings()
+                        .ok()
+                        .map(|s| s.language)
+                        .as_deref()
+                    {
                         Some("zh-CN") => "Mouzi – 点击打开文件夹",
                         _ => "Mouzi – click to open folder",
                     };
@@ -212,17 +253,25 @@ impl FolderWatcher {
                         let dest_folder_clone = last_dest_folder.clone();
                         let body_clone = body.clone();
                         let _ = std::thread::spawn(move || {
-                            let _ = tauri_winrt_notification::Toast::new("cc.mouzi.beta")
-                                .title(notification_title)
-                                .text1(&body_clone)
-                                .on_activated(move |_action| {
-                                    // Open the folder in Explorer robustly
-                                    let _ = std::process::Command::new("explorer.exe")
-                                        .arg(&dest_folder_clone)
-                                        .spawn();
-                                    Ok(())
-                                })
-                                .show();
+                            let _ = tauri_winrt_notification::Toast::new(
+                                if cfg!(feature = "msix-store") {
+                                    "hsr88.Mouzi_qwq95asahfp18!Mouzi"
+                                } else if env!("CARGO_PKG_VERSION").contains("beta") {
+                                    "cc.mouzi.beta"
+                                } else {
+                                    "cc.mouzi.app"
+                                },
+                            )
+                            .title(notification_title)
+                            .text1(&body_clone)
+                            .on_activated(move |_action| {
+                                // Open the folder in Explorer robustly
+                                let _ = std::process::Command::new("explorer.exe")
+                                    .arg(&dest_folder_clone)
+                                    .spawn();
+                                Ok(())
+                            })
+                            .show();
                         });
                     }
 

@@ -169,6 +169,38 @@
     "installRestart": "Install and restart",
     "installing": "Installing update..."
   },
+  "tools": {
+    "age": "File age since last change",
+    "any": "Any age",
+    "older": "Older than",
+    "newer": "Newer than",
+    "amount": "Number",
+    "unit": "Unit",
+    "days": "Days",
+    "months": "Months",
+    "date": "Date for destination folders (UTC)",
+    "now": "When organized",
+    "modified": "Last modified",
+    "example": "Example",
+    "clean": "Clean up the name and spacing (NFC)",
+    "case": "Letter case",
+    "keep": "Keep as is",
+    "lower": "Lowercase",
+    "upper": "Uppercase",
+    "spaces": "Replace spaces with",
+    "space": "One space",
+    "remove": "Characters to remove",
+    "duplicate": "Duplicate rule",
+    "copy": "{{name}} (copy)",
+    "test": "Test rule",
+    "testing": "Testing…",
+    "hint": "Choose a file to test this rule alone, even if disabled. No files will change.",
+    "matched": "Match. Destination",
+    "nomatch": "No match.",
+    "ignored": "Match. The file would be ignored.",
+    "trash": "Match. The file would go to the Trash.",
+    "skipped": "Mouzi skips this file."
+  },
   "beta": {
     "updaterDisabled": "Automatic updates are disabled in this private beta. Install test builds manually.",
     "title": "Mouzi 0.2.0 Beta",
@@ -238,6 +270,9 @@
     "explorer": "Add to Mouzi in Windows Explorer",
     "explorerHelp": "Adds an optional folder context-menu entry. It opens a folder form for confirmation. On Windows 11 use Show more options. Disable this before moving or deleting the portable app.",
     "validation": {
+      "age": "Enter a whole number from 1 to 9999.",
+      "cleanup": "The new name is empty or unsafe. Check the characters to remove.",
+      "file": "Choose an existing file.",
       "name": "Enter a rule name.",
       "extensions": "Enter valid extensions, or * for any file. Empty entries are discarded.",
       "pattern": "Invalid regular expression. Check the pattern syntax.",
@@ -257,5 +292,10 @@
       "history.changed": "The organized file has changed since the operation. It was not moved.",
       "history.unverified": "This older operation has no verification record. Restore it manually."
     }
+  },
+  "store": {
+    "updates": "Updates are managed by Microsoft Store.",
+    "openStore": "Open Microsoft Store",
+    "setup": "Choose a folder to start organizing. This edition has separate settings and does not add an Explorer context-menu command."
   }
 }

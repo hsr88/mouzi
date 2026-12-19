@@ -169,6 +169,38 @@
     "installRestart": "Installa e riavvia",
     "installing": "Installazione aggiornamento..."
   },
+  "tools": {
+    "age": "Tempo dall’ultima modifica",
+    "any": "Qualsiasi",
+    "older": "Più di",
+    "newer": "Meno di",
+    "amount": "Numero",
+    "unit": "Unità",
+    "days": "Giorni",
+    "months": "Mesi",
+    "date": "Data per le cartelle di destinazione (UTC)",
+    "now": "Data di organizzazione",
+    "modified": "Ultima modifica",
+    "example": "Esempio",
+    "clean": "Normalizza nome e spazi (NFC)",
+    "case": "Maiuscole e minuscole",
+    "keep": "Mantieni",
+    "lower": "Minuscolo",
+    "upper": "Maiuscolo",
+    "spaces": "Sostituisci gli spazi con",
+    "space": "Uno spazio",
+    "remove": "Caratteri da rimuovere",
+    "duplicate": "Duplica regola",
+    "copy": "{{name}} (copia)",
+    "test": "Prova regola",
+    "testing": "Verifica…",
+    "hint": "Scegli un file per provare solo questa regola, anche se disattivata. Nessun file verrà modificato.",
+    "matched": "Corrispondenza. Destinazione",
+    "nomatch": "Nessuna corrispondenza.",
+    "ignored": "Il file corrisponde e verrebbe ignorato.",
+    "trash": "Il file corrisponde e finirebbe nel cestino.",
+    "skipped": "Mouzi salta questo file."
+  },
   "beta": {
     "updaterDisabled": "Gli aggiornamenti automatici sono disattivati in questa beta privata. Installa manualmente le versioni di prova.",
     "title": "Mouzi 0.2.0 Beta",
@@ -238,6 +270,9 @@
     "explorer": "«Add to Mouzi» in Esplora file",
     "explorerHelp": "Aggiunge una voce facoltativa al menu delle cartelle che apre un modulo di conferma. In Windows 11 usa «Mostra altre opzioni». Disattivala prima di spostare o eliminare l'app portatile.",
     "validation": {
+      "age": "Inserisci un numero intero da 1 a 9999.",
+      "cleanup": "Il nuovo nome è vuoto o non valido. Controlla i caratteri da rimuovere.",
+      "file": "Scegli un file esistente.",
       "name": "Inserisci un nome per la regola.",
       "extensions": "Inserisci estensioni valide oppure * per qualsiasi file. Le voci vuote vengono ignorate.",
       "pattern": "Espressione regolare non valida. Controlla la sintassi.",
@@ -257,5 +292,10 @@
       "history.changed": "Il file organizzato è cambiato dopo l'operazione. Non è stato spostato.",
       "history.unverified": "Questa vecchia operazione non ha dati di verifica. Ripristina il file manualmente."
     }
+  },
+  "store": {
+    "updates": "Gli aggiornamenti sono gestiti da Microsoft Store.",
+    "openStore": "Apri Microsoft Store",
+    "setup": "Scegli una cartella da organizzare. Questa edizione ha impostazioni separate e non aggiunge comandi al menu contestuale di Esplora file."
   }
 }

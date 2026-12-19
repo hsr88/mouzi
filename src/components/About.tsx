@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Download, ExternalLink, Heart } from "lucide-react";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
-import { PRIVATE_BETA } from "../build";
+import { PRIVATE_BETA, MSIX_STORE, MSIX_TEST, UPDATER_DISABLED, MSIX_TEST_NOTICE } from "../build";
 
 interface VersionInfo {
   version: string;
@@ -26,7 +26,7 @@ export default function About() {
   }, []);
 
   const handleUpdate = async () => {
-    if (PRIVATE_BETA) return;
+    if (UPDATER_DISABLED) return;
     try {
       if (availableUpdate) {
         setUpdateStatus("installing");
@@ -81,15 +81,17 @@ export default function About() {
         </div>
       )}
 
+      {MSIX_TEST && <p className="text-xs">{MSIX_TEST_NOTICE}</p>}
+      {MSIX_STORE && !MSIX_TEST && <p className="text-sm text-text-muted">{t("store.updates")}</p>}
       {/* Check for Updates */}
       {PRIVATE_BETA && <p className="text-xs">{t("beta.updaterDisabled")}</p>}
       <button
-        onClick={handleUpdate}
-        disabled={PRIVATE_BETA || updateStatus === "checking" || updateStatus === "installing"}
+        onClick={MSIX_STORE && !MSIX_TEST ? () => invoke("open_folder_cmd", { path: "https://apps.microsoft.com/detail/9N4GMH0PL58R" }) : handleUpdate}
+        disabled={(UPDATER_DISABLED && !(MSIX_STORE && !MSIX_TEST)) || updateStatus === "checking" || updateStatus === "installing"}
         className="flex w-full items-center gap-2 rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-medium text-text hover:bg-border transition-colors"
       >
         <Download size={16} className="text-primary" />
-        {availableUpdate
+        {MSIX_STORE && !MSIX_TEST ? t("store.openStore") : availableUpdate
           ? t("updater.installVersion", { version: availableUpdate.version })
           : updateStatus === "checking"
             ? t("updater.checking")
@@ -118,8 +120,7 @@ export default function About() {
         <p className="text-xs text-text-muted mt-1">{t("settings.about.builtBy")}</p>
       </div>
 
-      {/* Ko-fi - big & bold */}
-      <div className="pt-4 border-t border-border text-center">
+      {!MSIX_STORE && <div className="pt-4 border-t border-border text-center">
         <button
           onClick={() =>
             invoke("open_folder_cmd", { path: "https://ko-fi.com/hsr" })
@@ -132,7 +133,7 @@ export default function About() {
         <p className="text-xs text-text-muted mt-3">
           {t("settings.about.supportDesc")}
         </p>
-      </div>
+      </div>}
     </div>
   );
 }

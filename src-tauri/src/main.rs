@@ -15,6 +15,10 @@ fn main() -> std::process::ExitCode {
     if std::env::var("WEBKIT_DISABLE_DMABUF_RENDERER").is_err() {
         std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
     }
+    #[cfg(all(windows, feature = "msix-store"))]
+    if !mouzi_lib::store::require_webview() {
+        return std::process::ExitCode::FAILURE;
+    }
     mouzi_lib::run();
     std::process::ExitCode::SUCCESS
 }

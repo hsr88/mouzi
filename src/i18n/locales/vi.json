@@ -175,6 +175,38 @@
     "installRestart": "Cài đặt và khởi động lại",
     "installing": "Đang cài đặt cập nhật..."
   },
+  "tools": {
+    "age": "Thời gian từ lần sửa cuối",
+    "any": "Bất kỳ",
+    "older": "Lâu hơn",
+    "newer": "Ít hơn",
+    "amount": "Số lượng",
+    "unit": "Đơn vị",
+    "days": "Ngày",
+    "months": "Tháng",
+    "date": "Ngày dùng cho thư mục đích (UTC)",
+    "now": "Ngày sắp xếp",
+    "modified": "Lần sửa cuối",
+    "example": "Ví dụ",
+    "clean": "Chuẩn hóa tên và khoảng trắng (NFC)",
+    "case": "Kiểu chữ",
+    "keep": "Giữ nguyên",
+    "lower": "Chữ thường",
+    "upper": "Chữ hoa",
+    "spaces": "Thay khoảng trắng bằng",
+    "space": "Một dấu cách",
+    "remove": "Ký tự cần loại bỏ",
+    "duplicate": "Nhân đôi quy tắc",
+    "copy": "{{name}} (bản sao)",
+    "test": "Thử quy tắc",
+    "testing": "Đang kiểm tra…",
+    "hint": "Chọn tệp để chỉ thử quy tắc này, kể cả khi đã tắt. Không tệp nào bị thay đổi.",
+    "matched": "Khớp. Đích đến",
+    "nomatch": "Không khớp.",
+    "ignored": "Khớp. Tệp sẽ được bỏ qua.",
+    "trash": "Khớp. Tệp sẽ được chuyển vào thùng rác.",
+    "skipped": "Mouzi bỏ qua tệp này."
+  },
   "beta": {
     "updaterDisabled": "Bản beta riêng tư này đã tắt cập nhật tự động. Hãy cài đặt các bản thử nghiệm thủ công.",
     "title": "Mouzi 0.2.0 Beta",
@@ -244,6 +276,9 @@
     "explorer": "Thêm “Add to Mouzi” vào File Explorer",
     "explorerHelp": "Thêm mục tùy chọn vào menu thư mục để mở biểu mẫu xác nhận. Trên Windows 11, chọn “Hiển thị thêm tùy chọn”. Tắt trước khi di chuyển hoặc xóa ứng dụng bản di động.",
     "validation": {
+      "age": "Nhập số nguyên từ 1 đến 9999.",
+      "cleanup": "Tên mới trống hoặc không hợp lệ. Hãy kiểm tra các ký tự cần loại bỏ.",
+      "file": "Chọn tệp hiện có.",
       "name": "Nhập tên quy tắc.",
       "extensions": "Nhập phần mở rộng hợp lệ hoặc * cho mọi tệp. Các mục trống sẽ bị bỏ qua.",
       "pattern": "Biểu thức chính quy không hợp lệ. Hãy kiểm tra cú pháp.",
@@ -263,5 +298,10 @@
       "history.changed": "Tệp đã thay đổi kể từ khi sắp xếp. Tệp không được di chuyển.",
       "history.unverified": "Thao tác cũ này không có dữ liệu xác minh. Hãy khôi phục tệp thủ công."
     }
+  },
+  "store": {
+    "updates": "Các bản cập nhật do Microsoft Store quản lý.",
+    "openStore": "Mở Microsoft Store",
+    "setup": "Chọn thư mục để bắt đầu sắp xếp. Phiên bản này có cài đặt riêng và không thêm lệnh vào menu ngữ cảnh của File Explorer."
   }
 }

@@ -10,11 +10,37 @@ static DATABASE: Lazy<Mutex<()>> = Lazy::new(|| {
     let path = std::env::temp_dir().join(format!("mouzi-beta-tests-db-{}", op::new_run_id()));
     fs::create_dir_all(&path).unwrap();
     db::init_db(path).unwrap();
+    #[cfg(feature = "msix-test")]
+    {
+        let settings = db::get_settings().unwrap();
+        assert!(!settings.autostart);
+        assert!(!settings.auto_update_enabled);
+        assert!(db::get_watched_folders().unwrap().is_empty());
+    }
     Mutex::new(())
 });
 struct Fixture {
     root: PathBuf,
     _guard: MutexGuard<'static, ()>,
+}
+
+#[cfg(feature = "msix-test")]
+#[test]
+fn msix_test_rejects_updates_autostart_and_explorer_registration() {
+    let _fixture = Fixture::new();
+    let mut settings = db::get_settings().unwrap();
+    settings.autostart = true;
+    settings.auto_update_enabled = true;
+    crate::commands::update_settings_cmd(settings).unwrap();
+    let saved = db::get_settings().unwrap();
+    assert!(!saved.autostart);
+    assert!(!saved.auto_update_enabled);
+    assert_eq!(
+        crate::commands::explorer_integration_status_cmd(),
+        (false, false)
+    );
+    assert!(crate::commands::explorer_integration_cmd(true).is_err());
+    assert!(crate::commands::explorer_integration_cmd(false).is_err());
 }
 impl Fixture {
     fn new() -> Self {
@@ -60,7 +86,10 @@ fn gui_operations_wait_for_a_busy_profile_and_timeout_after_two_seconds() {
     let _fixture = Fixture::new();
     let held = op::lock_operations().unwrap();
     let started = std::time::Instant::now();
-    assert_eq!(op::lock_operations_for_gui().unwrap_err(), "operations.busy");
+    assert_eq!(
+        op::lock_operations_for_gui().unwrap_err(),
+        "operations.busy"
+    );
     assert!(started.elapsed() >= std::time::Duration::from_secs(2));
     drop(held);
 
@@ -165,6 +194,89 @@ fn force_rule_respects_scope_dates_and_rule_selection() {
 }
 
 #[test]
+fn scheduled_scan_respects_twelve_hour_grace_but_manual_scan_can_proceed() {
+    let f = Fixture::new();
+    let mut settings = db::get_settings().unwrap();
+    let previous_grace = settings.grace_period_seconds;
+    settings.grace_period_seconds = 12 * 60 * 60;
+    db::update_settings(&settings).unwrap();
+    let folder = db::get_watched_folders().unwrap()[0].id.unwrap();
+    db::update_folder_mode(folder, "silent").unwrap();
+    let mut rule = f.rule();
+    rule.extensions = vec!["exe".into()];
+    db::add_rule(&rule).unwrap();
+    let source = f.write("installer.exe", "test download, not an executable");
+
+    let results =
+        rules::scan_folder_in_run(f.root.to_str().unwrap(), "grace-test", "scheduled").unwrap();
+    settings.grace_period_seconds = previous_grace;
+    db::update_settings(&settings).unwrap();
+    assert!(
+        results.is_empty(),
+        "scheduled organization must wait for the grace period"
+    );
+    assert!(source.exists());
+    assert!(db::get_recent_logs(-1).unwrap().is_empty());
+
+    let results =
+        rules::scan_folder_in_run(f.root.to_str().unwrap(), "manual-test", "manual").unwrap();
+    assert_eq!(results.len(), 1);
+    assert!(!source.exists());
+    assert!(f.root.join("Sorted/installer.exe").exists());
+}
+
+#[test]
+fn background_calls_cannot_bypass_grace_and_expired_files_still_move() {
+    let f = Fixture::new();
+    let mut settings = db::get_settings().unwrap();
+    let previous_grace = settings.grace_period_seconds;
+    settings.grace_period_seconds = 12 * 60 * 60;
+    db::update_settings(&settings).unwrap();
+    let folder = db::get_watched_folders().unwrap()[0].id.unwrap();
+    db::update_folder_mode(folder, "silent").unwrap();
+    db::add_rule(&f.rule()).unwrap();
+    let source = f.write("fresh.txt", "still downloading");
+    let auto = rules::process_file_in_run(&source, true, "grace", "automatic").unwrap();
+    let scheduled = rules::process_file_in_run(&source, true, "grace", "scheduled").unwrap();
+    let source_still_present = source.exists();
+    let old = f.write("old.txt", "completed download");
+    let old_time = std::time::SystemTime::now() - std::time::Duration::from_secs(13 * 60 * 60);
+    fs::File::options()
+        .write(true)
+        .open(&old)
+        .unwrap()
+        .set_times(fs::FileTimes::new().set_modified(old_time))
+        .unwrap();
+    let moved = rules::scan_folder_in_run(f.root.to_str().unwrap(), "grace", "scheduled").unwrap();
+    settings.grace_period_seconds = previous_grace;
+    db::update_settings(&settings).unwrap();
+
+    assert!(auto.is_none());
+    assert!(scheduled.is_none());
+    assert!(source_still_present && source.exists());
+    assert_eq!(moved.len(), 1);
+    assert!(f.root.join("Sorted/old.txt").exists());
+}
+
+#[cfg(windows)]
+#[test]
+fn file_read_by_another_process_is_deferred_until_handle_closes() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let f = Fixture::new();
+    let source = f.write("scanner.txt", "download");
+    // Simulate a scanner that allows writes and renames while retaining a read handle.
+    let reader = fs::File::options()
+        .read(true)
+        .share_mode(7)
+        .open(&source)
+        .unwrap();
+    assert!(rules::is_file_locked(&source));
+    drop(reader);
+    assert!(!rules::is_file_locked(&source));
+    assert_eq!(fs::read_to_string(source).unwrap(), "download");
+}
+
+#[test]
 fn extension_normalization_storage_matching_and_import_atomicity() {
     let f = Fixture::new();
     let mut rule = f.rule();
@@ -200,6 +312,91 @@ fn extension_normalization_storage_matching_and_import_atomicity() {
         &rules::scan_file(&path).unwrap(),
         &wildcard
     ));
+}
+
+#[test]
+fn draft_and_real_execution_share_dates_cleanup_collisions_and_undo() {
+    use crate::rule_tools::{test_rule, TestResult};
+    use std::time::{Duration, SystemTime};
+    let f = Fixture::new();
+    let source = f.write("  NOTES!   A.txt", "original");
+    let file = fs::File::options().write(true).open(&source).unwrap();
+    file.set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(946684800))
+        .unwrap();
+    drop(file);
+    let mut rule = f.rule();
+    assert!(
+        rule.options.age.is_none()
+            && rule.options.cleanup.is_none()
+            && !rule.options.use_modified_date
+    );
+    rule.enabled = false;
+    rule.destination = "Archive/{year}-Q{quarter}/{month}".into();
+    rule.options = serde_json::from_value(serde_json::json!({
+        "use_modified_date":true,
+        "cleanup":{"case":"lower","separator":"hyphen","remove":"!"},
+        "age":{"comparison":"older","amount":30,"unit":"days"}
+    }))
+    .unwrap();
+    let folder = f.root.join("Archive/2000-Q1/01");
+    assert!(matches!(
+        test_rule(rule.clone(), &source).unwrap(),
+        TestResult::Matched(_)
+    ));
+    assert!(!folder.exists());
+    fs::create_dir_all(&folder).unwrap();
+    let existing = folder.join("notes-a.txt");
+    fs::write(&existing, "keep").unwrap();
+    let expected = folder.join("notes-a (1).txt");
+    let TestResult::Matched(proposed) = test_rule(rule.clone(), &source).unwrap() else {
+        panic!()
+    };
+    assert_eq!(PathBuf::from(proposed), expected);
+    assert!(source.exists() && !expected.exists());
+    assert!(db::get_rules().unwrap().is_empty() && db::get_recent_logs(-1).unwrap().is_empty());
+    rule.enabled = true;
+    db::import_rules(&[rule.clone()], false).unwrap();
+    let stored = db::get_rules().unwrap().pop().unwrap();
+    assert_eq!(
+        serde_json::to_value(stored.options).unwrap(),
+        serde_json::to_value(&rule.options).unwrap()
+    );
+    assert!(f.apply_all()[0].success);
+    assert_eq!(fs::read_to_string(&expected).unwrap(), "original");
+    assert_eq!(fs::read_to_string(existing).unwrap(), "keep");
+    assert!(op::undo_one(db::get_recent_logs(1).unwrap()[0].id.unwrap()).unwrap());
+    assert!(source.exists() && !expected.exists());
+}
+
+#[test]
+fn testing_never_executes_trash_and_force_rule_respects_age() {
+    use crate::rule_tools::{test_rule, Comparison, FileAge, TestResult, Unit};
+    let f = Fixture::new();
+    let path = f.write("notes.txt", "do not change");
+    let mut rule = f.rule();
+    rule.action = "delete".into();
+    assert!(matches!(
+        test_rule(rule.clone(), &path).unwrap(),
+        TestResult::Trash
+    ));
+    rule.action = "move".into();
+    rule.options.age = Some(FileAge {
+        comparison: Comparison::Older,
+        amount: 1,
+        unit: Unit::Months,
+    });
+    assert!(matches!(
+        test_rule(rule.clone(), &path).unwrap(),
+        TestResult::NoMatch
+    ));
+    db::add_rule(&rule).unwrap();
+    assert!(!op::force_rule(&rule.name, vec![path.clone()])
+        .unwrap()
+        .is_empty());
+    rule.options.age.as_mut().unwrap().amount = 0;
+    assert!(db::import_rules(&[rule], true).is_err());
+    assert_eq!(fs::read_to_string(path).unwrap(), "do not change");
+    assert!(db::get_recent_logs(-1).unwrap().is_empty());
 }
 
 #[test]

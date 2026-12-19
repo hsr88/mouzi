@@ -124,6 +124,34 @@ try {
     await saveRule(ruleName);
     const rule = (await invoke('get_rules_cmd')).find(r => r.name === ruleName); assert.deepEqual(rule.extensions, ['mzt']);
   });
+  await caseOf('Duplicate a disabled draft and preview a file without saving or moving it', async () => {
+    const sample = join(run, 'Sample   TEXT.mzt');
+    await writeFile(sample, 'draft');
+    await button('Duplicate rule ' + ruleName).click();
+    await page.getByLabel('Name', { exact: true }).fill(ruleName + ' draft');
+    await page.getByLabel('File age since last change').selectOption('newer');
+    await page.getByLabel('Number', { exact: true }).fill('2');
+    await page.getByLabel('Unit', { exact: true }).selectOption('months');
+    await page.getByLabel('Date for destination folders').selectOption('modified');
+    await page.getByLabel('Clean up the name and spacing').check();
+    await page.getByLabel('Letter case').selectOption('lower');
+    await page.getByLabel('Replace spaces with').selectOption('underscore');
+    await page.getByLabel('Characters to remove').fill('!');
+    const rules = await invoke('get_rules_cmd');
+    const draft = structuredClone(rules.find(r => r.name === ruleName));
+    draft.enabled = false;
+    draft.options.age = { comparison: 'newer', amount: 2, unit: 'months' };
+    draft.options.use_modified_date = true;
+    draft.options.cleanup = { case: 'lower', separator: 'underscore', remove: '!' };
+    const result = await invoke('test_rule_cmd', { rule: draft, path: sample });
+    assert.equal(result.status, 'matched');
+    assert.equal(basename(result.destination), 'sample_text.mzt');
+    assert.ok(await exists(sample));
+    assert.ok(!await exists(result.destination));
+    await page.screenshot({path:join(run, 'rule-tools.png'),animations:'disabled'});
+    await button('Cancel').click();
+    assert.deepEqual(await invoke('get_rules_cmd'), rules);
+  });
   const a = join(fixture, 'faktura A.mzt'), b = join(fixture, 'faktura B.mzt'), warning = join(fixture, 'invoice.pdf.exe');
   await writeFile(a, 'invoice alpha'); await writeFile(b, 'invoice beta'); await writeFile(warning, 'This is an inert text fixture, never executed.');
   await caseOf('Suggest queue, unchecked suspicious filename, selection and cancellation', async () => {

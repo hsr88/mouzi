@@ -4,10 +4,11 @@ import { useAppStore, Rule, ScheduleSettings } from "../store/useAppStore";
 import { invoke } from "@tauri-apps/api/core";
 import { save, open } from "@tauri-apps/plugin-dialog";
 import About from "./About";
-import { PRIVATE_BETA } from "../build";
+import { PRIVATE_BETA, MSIX_STORE, MSIX_TEST, UPDATER_DISABLED, MSIX_TEST_NOTICE } from "../build";
 import ReviewQueue from "./ReviewQueue";
 import HistoryView from "./HistoryView";
 import { RuleConditions, errorText } from "./BetaControls";
+import { AgeCondition, duplicateRule, MoveOptions, RuleTest } from "./RuleTools";
 import { nextDestination } from "../utils/rulePath";
 import { normalizeExtensions } from "../utils/ruleInput";
 import { listen } from "@tauri-apps/api/event";
@@ -28,6 +29,7 @@ import {
   Info,
   ExternalLink,
   Pencil,
+  Copy,
 } from "lucide-react";
 
 
@@ -127,6 +129,7 @@ export default function Settings() {
   const [ruleError, setRuleError] = useState("");
   const [explorer, setExplorer] = useState<[boolean, boolean]>([false, false]);
   const [explorerError, setExplorerError] = useState("");
+  const [autostartError, setAutostartError] = useState("");
 
   useEffect(() => {
     const review = async () => { const paths = await invoke<string[] | null>("take_review_request_cmd"); if (paths !== null) { setReviewPaths(paths.length ? paths : undefined); setTab("review"); } };
@@ -194,6 +197,11 @@ export default function Settings() {
     setRuleError("");
     const rule = { ...editingRule, extensions: normalizeExtensions(editingRule.extensions) };
     const sizes = [rule.options?.min_size, rule.options?.max_size];
+    const age = rule.options?.age;
+    if (age && (!Number.isInteger(age.amount) || age.amount < 1 || age.amount > 9999)) {
+      setRuleError(t("beta.validation.age"));
+      return;
+    }
     if (sizes.some(value => value != null && (!Number.isSafeInteger(value) || value < 0))) { setRuleError(t("beta.validation.size")); return; }
     try {
       if (rule.id) await updateRule(rule); else await addRule(rule);
@@ -404,6 +412,8 @@ export default function Settings() {
 
       {/* Content */}
       <div className="flex-1 overflow-auto p-6">
+        {MSIX_STORE && !MSIX_TEST && <p className="mb-5 rounded-md border border-border p-3 text-xs">{t("store.setup")}</p>}
+        {MSIX_TEST && <p className="mb-5 rounded-md border border-border p-3 text-xs">{MSIX_TEST_NOTICE}</p>}
         {PRIVATE_BETA && <p className="mb-5 rounded-md border border-border p-3 text-xs">{t("beta.notice")}</p>}
         {tab === "review" && <ReviewQueue paths={reviewPaths ?? null} />}
         {tab === "folders" && (
@@ -594,12 +604,15 @@ export default function Settings() {
             </div>
 
             {editingRule && (
-              <div className="rounded-lg border border-border bg-surface-dark p-4 space-y-3">
-                <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-lg border border-border bg-surface-dark p-4 space-y-3"
+                onKeyDown={event => { if (event.key === "Escape" && event.target instanceof HTMLInputElement) setEditingRule(null); }}>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="text-xs font-medium text-text-muted">{t("settings.rules.name")}</label>
                     <input
                       value={editingRule.name}
+                      autoFocus
+                      aria-label={t("settings.rules.name")}
                       onChange={(e) => setEditingRule({ ...editingRule, name: e.target.value })}
                       className="mt-1 w-full rounded-md border border-border bg-surface px-2 py-1.5 text-sm outline-none focus:border-primary"
                     />
@@ -688,7 +701,10 @@ export default function Settings() {
                     {t("settings.rules.enabled")}
                   </label>
                 </div>
-                <RuleConditions rule={editingRule} onChange={setEditingRule} />
+                <RuleConditions rule={editingRule} onChange={setEditingRule}>
+                  <AgeCondition rule={editingRule} onChange={setEditingRule} />
+                </RuleConditions>
+                {editingRule.action === "move" && <MoveOptions rule={editingRule} onChange={setEditingRule} />}
                 {ruleError && <p role="alert" className="text-red-700 dark:text-red-300">{ruleError}</p>}
                 {editingRule.action === "move" && (
                   <div className="rounded-md border border-border bg-surface p-3 space-y-2">
@@ -732,10 +748,11 @@ export default function Settings() {
                   />
                   <p className="mt-1 text-[11px] text-text-muted">{t("settings.rules.notificationHelp")}</p>
                 </div>
-                <div className="flex gap-2">
+                <RuleTest rule={editingRule} />
+                <div className="flex flex-wrap gap-2">
                   <button
                     onClick={handleSaveRule}
-                    className="flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover"
+                    className="flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-stone-950 hover:bg-primary-hover"
                   >
                     <Save size={14} />
                     {t("settings.rules.save")}
@@ -757,7 +774,7 @@ export default function Settings() {
                   key={r.id}
                   className="flex items-center justify-between rounded-lg border border-border px-4 py-3"
                 >
-                  <div className="flex-1">
+                  <div className="min-w-0 flex-1 break-words">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-medium">{r.name}</span>
                       {!r.enabled && (
@@ -791,7 +808,19 @@ export default function Settings() {
                       />
                     </button>
                     <button
-                      onClick={() => setEditingRule({ ...r })}
+                      type="button"
+                      onClick={() => {
+                        setRuleError("");
+                        setEditingRule(duplicateRule(r, rules, t("tools.copy", { name: r.name })));
+                      }}
+                      className="p-1.5 rounded-md hover:bg-border"
+                      title={t("tools.duplicate")}
+                      aria-label={t("tools.duplicate") + " " + r.name}
+                    >
+                      <Copy size={14} />
+                    </button>
+                    <button
+                      onClick={() => { setRuleError(""); setEditingRule({ ...r }); }}
                       className="p-1.5 rounded-md hover:bg-border text-text-muted"
                       title={t("settings.rules.edit")}
                       aria-label={t("settings.rules.edit")}
@@ -867,7 +896,12 @@ export default function Settings() {
                   {t("settings.general.startWithSystem")}
                 </label>
                 <button
-                  onClick={() => setAutostart(!settings?.autostart)}
+                  disabled={MSIX_TEST}
+                  onClick={async () => {
+                    setAutostartError("");
+                    try { await setAutostart(!settings?.autostart); }
+                    catch (error) { setAutostartError(errorText(error)); }
+                  }}
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${settings?.autostart ? "bg-primary" : "bg-surface-dark"
                     }`}
                   role="switch"
@@ -881,13 +915,14 @@ export default function Settings() {
                 </button>
               </div>
 
+              {autostartError && <p role="alert" className="text-sm text-red-500">{autostartError}</p>}
               <div className="flex items-center justify-between">
                 <div>
                   <label className="text-sm font-medium text-text-muted">
                     {t("settings.general.autoUpdates")}
                   </label>
                   <p className="text-xs text-text-muted">
-                    {t(PRIVATE_BETA ? "beta.updaterDisabled" : "settings.general.autoUpdatesDesc")}
+                    {MSIX_TEST ? MSIX_TEST_NOTICE : MSIX_STORE ? t("store.updates") : t(PRIVATE_BETA ? "beta.updaterDisabled" : "settings.general.autoUpdatesDesc")}
                   </p>
                 </div>
                 <button
@@ -902,7 +937,7 @@ export default function Settings() {
                   role="switch"
                   aria-checked={settings?.auto_update_enabled || false}
                   aria-label={t("settings.general.autoUpdates")}
-                  disabled={PRIVATE_BETA}
+                  disabled={UPDATER_DISABLED}
                 >
                   <span
                     className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${settings?.auto_update_enabled ? "translate-x-6" : "translate-x-1"}`}

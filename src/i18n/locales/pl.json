@@ -169,6 +169,38 @@
     "installRestart": "Zainstaluj i uruchom ponownie",
     "installing": "Instalowanie aktualizacji..."
   },
+  "tools": {
+    "age": "Czas od ostatniej modyfikacji",
+    "any": "Dowolny",
+    "older": "Więcej niż",
+    "newer": "Mniej niż",
+    "amount": "Liczba",
+    "unit": "Jednostka",
+    "days": "Dni",
+    "months": "Miesiące",
+    "date": "Data w nazwach folderów (UTC)",
+    "now": "Data porządkowania",
+    "modified": "Ostatnia modyfikacja pliku",
+    "example": "Przykład",
+    "clean": "Uporządkuj nazwę i odstępy (NFC)",
+    "case": "Wielkość liter",
+    "keep": "Bez zmian",
+    "lower": "Małe litery",
+    "upper": "Wielkie litery",
+    "spaces": "Zamień odstępy na",
+    "space": "Jedną spację",
+    "remove": "Znaki do usunięcia",
+    "duplicate": "Duplikuj regułę",
+    "copy": "{{name}} (kopia)",
+    "test": "Testuj regułę",
+    "testing": "Sprawdzam…",
+    "hint": "Wybierz plik, by sprawdzić tylko tę regułę, nawet gdy jest wyłączona. Pliki pozostaną bez zmian.",
+    "matched": "Plik pasuje. Miejsce docelowe",
+    "nomatch": "Plik nie pasuje do reguły.",
+    "ignored": "Plik pasuje. Reguła go zignoruje.",
+    "trash": "Plik pasuje. Trafiłby do Kosza.",
+    "skipped": "Mouzi pomija ten plik."
+  },
   "beta": {
     "updaterDisabled": "Aktualizacje są wyłączone w prywatnej becie. Wersje testowe instaluje się ręcznie.",
     "title": "Mouzi 0.2.0 Beta",
@@ -238,6 +270,9 @@
     "explorer": "„Add to Mouzi” w Eksploratorze Windows",
     "explorerHelp": "Dodaje opcję w menu folderu, która otwiera formularz do zatwierdzenia. W Windows 11 wybierz „Pokaż więcej opcji”. Wyłącz integrację przed przeniesieniem lub usunięciem aplikacji portable.",
     "validation": {
+      "age": "Wpisz liczbę całkowitą od 1 do 9999.",
+      "cleanup": "Nowa nazwa jest pusta lub niedozwolona. Sprawdź znaki do usunięcia.",
+      "file": "Wybierz istniejący plik.",
       "name": "Podaj nazwę reguły.",
       "extensions": "Podaj prawidłowe rozszerzenia lub * dla dowolnego pliku. Puste wpisy są pomijane.",
       "pattern": "Nieprawidłowe wyrażenie regularne. Sprawdź składnię.",
@@ -257,5 +292,10 @@
       "history.changed": "Plik zmienił się od czasu operacji. Nie został przeniesiony.",
       "history.unverified": "Starsza operacja nie ma danych weryfikacyjnych. Przywróć plik ręcznie."
     }
+  },
+  "store": {
+    "updates": "Aktualizacjami zarządza Microsoft Store.",
+    "openStore": "Otwórz Microsoft Store",
+    "setup": "Wybierz folder, aby zacząć porządkowanie. Ta edycja ma osobne ustawienia i nie dodaje polecenia do menu Eksploratora."
   }
 }

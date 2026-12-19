@@ -144,9 +144,9 @@ If you want to add a new language, open an issue first so we can confirm the lan
 
 | Installer | Size | Best For |
 |-----------|------|----------|
-| [`Mouzi_0.2.1_x64-setup.exe`](https://mouzi.cc/download) | ~4.8 MB | Regular users (auto-installer) |
-| [`Mouzi_0.2.1_x64_en-US.msi`](https://mouzi.cc/download) | ~6.8 MB | Enterprise / Active Directory |
-| [`Mouzi_0.2.1_x64-portable.exe`](https://mouzi.cc/download) | ~18.5 MB | Power users (no install) |
+| [`Mouzi_0.3.0_x64-setup.exe`](https://mouzi.cc/download) | [Size](https://mouzi.cc/download) | Regular users (auto-installer) |
+| [`Mouzi_0.3.0_x64_en-US.msi`](https://mouzi.cc/download) | [Size](https://mouzi.cc/download) | Enterprise / Active Directory |
+| [`Mouzi_0.3.0_x64-portable.exe`](https://mouzi.cc/download) | [Size](https://mouzi.cc/download) | Power users (no install) |
 
 > ⚠️ **Windows 10/11.** Requires the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) (pre-installed on most systems).
 
@@ -154,9 +154,9 @@ If you want to add a new language, open an issue first so we can confirm the lan
 
 | Package | Size | Best For |
 |---------|------|----------|
-| [`Mouzi_0.2.1_amd64.AppImage`](https://mouzi.cc/download/linux) | ~86.6 MB | Universal — works on most distros |
-| [`Mouzi_0.2.1_amd64.deb`](https://mouzi.cc/download/linux) | ~8.8 MB | Debian, Ubuntu, Mint, Pop!_OS |
-| [`Mouzi-0.2.1-1.x86_64.rpm`](https://mouzi.cc/download/linux) | ~8.9 MB | Fedora, openSUSE, RHEL |
+| [`Mouzi_0.3.0_amd64.AppImage`](https://mouzi.cc/download/linux) | [Size](https://mouzi.cc/download) | Universal — works on most distros |
+| [`Mouzi_0.3.0_amd64.deb`](https://mouzi.cc/download/linux) | [Size](https://mouzi.cc/download) | Debian, Ubuntu, Mint, Pop!_OS |
+| [`Mouzi-0.3.0-1.x86_64.rpm`](https://mouzi.cc/download/linux) | [Size](https://mouzi.cc/download) | Fedora, openSUSE, RHEL |
 
 > 🐧 **Linux requirements:** `libwebkit2gtk-4.1` and `libayatana-appindicator3`. Most modern distros have these pre-installed.
 
@@ -285,20 +285,13 @@ executable with `.\`.
 
 ---
 
-## 🆕 Mouzi 0.2.1
+## 🆕 Mouzi 0.3.0
 
-This patch completes the new interface translations in all 11 supported languages and adds missing Spanish archive-import text. The organization features include:
+Test a rule with one file before saving it, or duplicate an existing rule as a disabled draft. Filter files by age in days or calendar months. Use the last modification date to move an invoice into `Invoices/{year}-Q{quarter}`. Optional filename cleanup standardizes letter case, spacing, Unicode and punctuation without overwriting existing files.
 
-- Preview matched rules and destinations, then approve selected operations.
-- Suggest mode and per-folder processing of only new files.
-- File-size and modification-date conditions; rename-only templates.
-- History filters, organization runs and verified undo of selected files or runs.
-- Warnings for misleading executable filenames and optional **Add to Mouzi** in Windows Explorer.
-- Simplified Chinese, defensive extension-list validation and theme contrast fixes.
+Use `--settings` for direct access to Settings, `--list-rules` to inspect the profile, or `--force-rule` to run a rule on explicit paths. Scheduled runs now respect the download delay.
 
-Stable settings are preserved. Older History entries without verification records require manual restoration. New controls are translated into all 11 supported interface languages. Windows files remain unsigned with Authenticode; signed updater packages are separate.
-
-[Full release notes](https://github.com/hsr88/mouzi/releases/tag/v0.2.1) · [Documentation](https://mouzi.cc/docs)
+[Full release notes](https://github.com/hsr88/mouzi/releases/tag/v0.3.0) · [Documentation](https://mouzi.cc/docs)
 
 ---
 
@@ -308,11 +301,10 @@ Stable settings are preserved. Older History entries without verification record
 
 MVP with default rules, multi-language support, dark mode, history & undo, start with Windows, custom folders with local rules, folder modes (silent / manual / paused), system files ignored, secure automatic update checks, `.mouziignore`, portable version, browser temp files ignored, grace period option, file lock check, single-instance guard, first-run popup visibility, clickable and custom notifications, skip 0 KB placeholder files, Linux port, Google Takeout archive import, Wayland crash workaround, rule destination picker, quick rule toggles, extensionless-file detection, selective batches, extension normalization, Recycle Bin/Trash actions and history deletion confirmation.
 
+Rule testing and duplication, modification-age conditions, filename cleanup and date-based destinations with quarters ([#73](https://github.com/hsr88/mouzi/issues/73)).
+
 ### Upcoming
 
-- [ ] File-age conditions per rule: match files older or newer than a chosen interval, starting with modification time and reviewing support for creation/access timestamps. File age and time spent in a folder need separate treatment. Tracked in [#73](https://github.com/hsr88/mouzi/issues/73), with no target version or release date set.
-- [ ] Optional filename normalization when moving files: case conversion, spaces to underscores/hyphens, configurable special-character handling, Unicode NFC normalization and whitespace cleanup. Include a preview and collision handling. Tracked in [#73](https://github.com/hsr88/mouzi/issues/73) (original request [#74](https://github.com/hsr88/mouzi/issues/74)), with no target version or release date set.
-- [ ] Destination folders based on file dates: configurable date sources and folder templates, including quarters such as `Archive/{year}/{quarter}` or `{year}-Q{quarter}`. Tracked in [#73](https://github.com/hsr88/mouzi/issues/73) (original request [#75](https://github.com/hsr88/mouzi/issues/75)), with no target version or release date set.
 - [ ] Optional archive-content rules: sort whole archives by the file extensions inside them, starting with ZIP file lists without extracting files. Include scan limits and safeguards for unreadable archives; nested archives are outside the initial scope. Tracked in [#70](https://github.com/hsr88/mouzi/issues/70), with no target version or release date set.
 - [ ] Optional recursive folder watching: monitor a folder and its subfolders, with safeguards against reprocessing files in destination folders and creating move loops. Planned, with no release date set.
 - [ ] Optional screenshot cleanup: move screenshots older than a chosen number of days from system and custom screenshot folders to the Recycle Bin

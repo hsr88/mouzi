@@ -1,0 +1,14 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Mouzi",
+  "mainBinaryName": "mouzi-store",
+  "identifier": "cc.mouzi.store",
+  "build": {
+    "beforeBuildCommand": "node scripts/build-msix-ui.mjs --store",
+    "frontendDist": "../artifacts/msix-store-ui"
+  },
+  "bundle": {
+    "active": false,
+    "createUpdaterArtifacts": false
+  }
+}

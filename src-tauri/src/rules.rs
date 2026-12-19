@@ -60,6 +60,22 @@ pub fn validate_rule(rule: &Rule) -> Result<(), String> {
     {
         return Err("validation.date".into());
     }
+    if rule
+        .options
+        .age
+        .as_ref()
+        .is_some_and(|age| age.cutoff(Utc::now()).is_none())
+    {
+        return Err("validation.age".into());
+    }
+    if rule
+        .options
+        .cleanup
+        .as_ref()
+        .is_some_and(|c| c.remove.chars().count() > 128)
+    {
+        return Err("validation.cleanup".into());
+    }
     if rule.action == "rename" {
         crate::operations::validate_template(&rule.options.rename_template)?;
     }
@@ -67,10 +83,17 @@ pub fn validate_rule(rule: &Rule) -> Result<(), String> {
 }
 
 /// Check if a file is currently locked by another process.
-/// On Windows this tries to open with write access; if another process holds
-/// the file without FILE_SHARE_WRITE the open will fail.
+/// On Windows, require exclusive read access without opening downloads for writing.
 pub(crate) fn is_file_locked(path: &Path) -> bool {
-    match fs::OpenOptions::new().write(true).open(path) {
+    let mut options = fs::OpenOptions::new();
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.read(true).share_mode(0);
+    }
+    #[cfg(not(windows))]
+    options.write(true);
+    match options.open(path) {
         Ok(_) => false,
         Err(_) => true,
     }
@@ -78,7 +101,7 @@ pub(crate) fn is_file_locked(path: &Path) -> bool {
 
 /// Check whether a file has passed its grace period since last modification.
 /// Returns true if the file is ready to be moved.
-fn check_grace_period(path: &Path, grace_seconds: i64) -> bool {
+pub(crate) fn check_grace_period(path: &Path, grace_seconds: i64) -> bool {
     if grace_seconds <= 0 {
         return true;
     }
@@ -89,7 +112,7 @@ fn check_grace_period(path: &Path, grace_seconds: i64) -> bool {
             }
         }
     }
-    true
+    false
 }
 
 #[derive(Debug, Clone)]
@@ -236,14 +259,26 @@ pub(crate) fn check_size_and_date(file: &FileInfo, rule: &Rule) -> Result<(), &'
     {
         return Err("The file size does not match the selected rule.");
     }
-    if rule.options.modified_after.is_some() || rule.options.modified_before.is_some() {
-        let Some(day) = fs::metadata(&file.path)
+    if rule.options.modified_after.is_some()
+        || rule.options.modified_before.is_some()
+        || rule.options.age.is_some()
+    {
+        let Some(modified) = fs::metadata(&file.path)
             .ok()
             .and_then(|m| m.modified().ok())
-            .map(|time| chrono::DateTime::<Utc>::from(time).date_naive())
+            .map(chrono::DateTime::<Utc>::from)
         else {
             return Err("The file modification date could not be read.");
         };
+        if rule
+            .options
+            .age
+            .as_ref()
+            .is_some_and(|age| !age.matches(modified, Utc::now()))
+        {
+            return Err("The file age does not match the selected rule.");
+        }
+        let day = modified.date_naive();
         for (value, after) in [
             (&rule.options.modified_after, true),
             (&rule.options.modified_before, false),
@@ -262,15 +297,26 @@ pub(crate) fn check_size_and_date(file: &FileInfo, rule: &Rule) -> Result<(), &'
     Ok(())
 }
 
-pub(crate) fn resolve_destination(destination: &str, file: &FileInfo) -> PathBuf {
-    let now = Utc::now();
-    let resolved = destination
-        .replace("{year}", &now.format("%Y").to_string())
-        .replace("{month}", &now.format("%m").to_string())
-        .replace("{day}", &now.format("%d").to_string())
+pub(crate) fn resolve_destination(rule: &Rule, file: &FileInfo) -> Result<PathBuf, String> {
+    let date = if rule.options.use_modified_date {
+        fs::metadata(&file.path)
+            .and_then(|m| m.modified())
+            .map(chrono::DateTime::<Utc>::from)
+            .map_err(|_| "validation.date")?
+    } else {
+        Utc::now()
+    };
+    let resolved = crate::rule_tools::render_date(&rule.destination, date)
         .replace("{extension}", &file.extension)
         .replace("{filename}", &file.name);
-    PathBuf::from(resolved)
+    let path = PathBuf::from(resolved);
+    if path
+        .components()
+        .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err("validation.destination".into());
+    }
+    Ok(path)
 }
 
 fn normalized_extension(rule: &Rule, extension: &str) -> Option<String> {
@@ -389,7 +435,8 @@ fn process_file_in_run_locked(
         .map(|s| (s.grace_period_seconds, s.lock_check_enabled))
         .unwrap_or((300, true));
 
-    if !bypass_grace && !check_grace_period(path, grace_period) {
+    let background = matches!(trigger, "automatic" | "scheduled");
+    if (background || !bypass_grace) && !check_grace_period(path, grace_period) {
         return Ok(None);
     }
     if lock_check && is_file_locked(path) {
@@ -443,7 +490,9 @@ pub(crate) fn scan_folder_locked(
     run_id: &str,
     trigger: &str,
 ) -> Result<Vec<(String, String, String)>, String> {
-    scan_folder(folder, |path| process_file_in_run_locked(path, true, run_id, trigger))
+    scan_folder(folder, |path| {
+        process_file_in_run_locked(path, true, run_id, trigger)
+    })
 }
 
 pub fn scan_folder_in_run(
@@ -451,7 +500,9 @@ pub fn scan_folder_in_run(
     run_id: &str,
     trigger: &str,
 ) -> Result<Vec<(String, String, String)>, String> {
-    scan_folder(folder, |path| process_file_in_run(path, true, run_id, trigger))
+    scan_folder(folder, |path| {
+        process_file_in_run(path, true, run_id, trigger)
+    })
 }
 
 fn scan_folder(

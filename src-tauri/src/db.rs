@@ -48,6 +48,9 @@ pub struct RuleOptions {
     pub modified_after: Option<String>,
     pub modified_before: Option<String>,
     pub rename_template: String,
+    pub age: Option<crate::rule_tools::FileAge>,
+    pub use_modified_date: bool,
+    pub cleanup: Option<crate::rule_tools::Cleanup>,
 }
 
 impl Default for RuleOptions {
@@ -58,6 +61,9 @@ impl Default for RuleOptions {
             modified_after: None,
             modified_before: None,
             rename_template: "{stem}.{extension}".into(),
+            age: None,
+            use_modified_date: false,
+            cleanup: None,
         }
     }
 }
@@ -173,17 +179,40 @@ fn check_force_rule_schema(conn: &Connection) -> Result<(), Box<dyn std::error::
         (
             "rules",
             &[
-                "id", "name", "priority", "enabled", "extensions", "pattern", "destination",
-                "action", "folder_id", "notification_message", "normalize_extensions",
-                "extension_mappings", "options",
+                "id",
+                "name",
+                "priority",
+                "enabled",
+                "extensions",
+                "pattern",
+                "destination",
+                "action",
+                "folder_id",
+                "notification_message",
+                "normalize_extensions",
+                "extension_mappings",
+                "options",
             ],
         ),
-        ("watched_folders", &["id", "path", "enabled", "mode", "only_new"]),
+        (
+            "watched_folders",
+            &["id", "path", "enabled", "mode", "only_new"],
+        ),
         (
             "action_logs",
             &[
-                "timestamp", "source_path", "destination_path", "action", "file_name", "file_type",
-                "undone", "run_id", "trigger", "file_extension", "file_size", "fingerprint",
+                "timestamp",
+                "source_path",
+                "destination_path",
+                "action",
+                "file_name",
+                "file_type",
+                "undone",
+                "run_id",
+                "trigger",
+                "file_extension",
+                "file_size",
+                "fingerprint",
             ],
         ),
         ("processed_files", &["path", "fingerprint", "restored"]),
@@ -193,10 +222,11 @@ fn check_force_rule_schema(conn: &Connection) -> Result<(), Box<dyn std::error::
         let columns = statement
             .query_map([table], |row| row.get::<_, String>(0))?
             .collect::<SqliteResult<Vec<_>>>()?;
-        if required
-            .iter()
-            .any(|name| !columns.iter().any(|column| column.eq_ignore_ascii_case(name)))
-        {
+        if required.iter().any(|name| {
+            !columns
+                .iter()
+                .any(|column| column.eq_ignore_ascii_case(name))
+        }) {
             return Err("The Mouzi profile needs a database update. Start this version of Mouzi once, then retry --force-rule.".into());
         }
     }
@@ -355,8 +385,14 @@ fn initialize_schema(conn: &Connection) -> SqliteResult<()> {
         )?;
     }
 
-    if env!("CARGO_PKG_VERSION").contains("beta") && count == 0 {
+    if cfg!(feature = "msix-test") || (env!("CARGO_PKG_VERSION").contains("beta") && count == 0) {
         conn.execute("UPDATE settings SET autostart=0, auto_update_enabled=0", [])?;
+    }
+    if cfg!(feature = "msix-store") {
+        conn.execute("UPDATE settings SET auto_update_enabled=0", [])?;
+        if count == 0 {
+            conn.execute("UPDATE settings SET autostart=0", [])?;
+        }
     }
     Ok(())
 }
@@ -432,7 +468,9 @@ mod migration_tests {
         ] {
             conn.execute(missing_schema, []).unwrap();
             let error = check_force_rule_schema(&conn).unwrap_err();
-            assert!(error.to_string().contains("Start this version of Mouzi once"));
+            assert!(error
+                .to_string()
+                .contains("Start this version of Mouzi once"));
 
             initialize_schema(&conn).unwrap();
             check_force_rule_schema(&conn).unwrap();
@@ -452,14 +490,41 @@ mod migration_tests {
             INSERT INTO settings VALUES('pl', 0, 0);").unwrap();
         migrate_beta_schema(&conn).unwrap();
         migrate_beta_schema(&conn).unwrap();
-        let rule: (String, String, i64, String) = conn.query_row("SELECT extensions,destination,enabled,options FROM rules WHERE id=7", [], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).unwrap();
-        assert_eq!(rule, ("exe,msi".into(), "Installers".into(), 0, "{}".into()));
-        let folder: (String, i64) = conn.query_row("SELECT mode,only_new FROM watched_folders WHERE id=3", [], |r| Ok((r.get(0)?,r.get(1)?))).unwrap();
+        let rule: (String, String, i64, String) = conn
+            .query_row(
+                "SELECT extensions,destination,enabled,options FROM rules WHERE id=7",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .unwrap();
+        assert_eq!(
+            rule,
+            ("exe,msi".into(), "Installers".into(), 0, "{}".into())
+        );
+        let folder: (String, i64) = conn
+            .query_row(
+                "SELECT mode,only_new FROM watched_folders WHERE id=3",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
         assert_eq!(folder, ("paused".into(), 0));
-        let log: (String, String, Option<String>) = conn.query_row("SELECT destination_path,trigger,fingerprint FROM action_logs WHERE id=42", [], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?))).unwrap();
+        let log: (String, String, Option<String>) = conn
+            .query_row(
+                "SELECT destination_path,trigger,fingerprint FROM action_logs WHERE id=42",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
         assert_eq!(log, ("/example/b".into(), "legacy".into(), None));
-        let settings: (String,i64,i64) = conn.query_row("SELECT language,autostart,auto_update_enabled FROM settings", [], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?))).unwrap();
-        assert_eq!(settings, ("pl".into(),0,0));
+        let settings: (String, i64, i64) = conn
+            .query_row(
+                "SELECT language,autostart,auto_update_enabled FROM settings",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(settings, ("pl".into(), 0, 0));
     }
 }
 
@@ -967,7 +1032,10 @@ mod rule_query_tests {
         let before = std::fs::read(&path).unwrap();
         let rules = get_rules_read_only(&path).unwrap();
         assert_eq!(
-            rules.iter().map(|rule| rule.id.unwrap()).collect::<Vec<_>>(),
+            rules
+                .iter()
+                .map(|rule| rule.id.unwrap())
+                .collect::<Vec<_>>(),
             vec![2, 3, 1]
         );
         assert_eq!(rules[0].name, "Rechnungen Größe");

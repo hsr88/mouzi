@@ -23,7 +23,7 @@ export function Results({ results }: { results: OperationResult[] }) {
     </div>)}
   </div>;
 }
-export function RuleConditions({ rule, onChange }: { rule: Rule; onChange: (rule: Rule) => void }) {
+export function RuleConditions({ rule, onChange, children }: { rule: Rule; onChange: (rule: Rule) => void; children?: React.ReactNode }) {
   const { t } = useTranslation();
   const options = { ...defaultRuleOptions, ...rule.options };
   return <fieldset className="rounded-md border border-border p-3 space-y-3">
@@ -39,6 +39,7 @@ export function RuleConditions({ rule, onChange }: { rule: Rule; onChange: (rule
         <input type="date" className={fieldClass} value={options[key] ?? ''} onChange={e => onChange({ ...rule, options: { ...options, [key]: e.target.value || null } })} />
       </label>)}
     </div>
+    {children}
     {rule.action === 'rename' && <label className="block text-sm">{t('beta.template')}
       <input className={fieldClass} value={options.rename_template} onChange={e => onChange({ ...rule, options: { ...options, rename_template: e.target.value } })} />
       <span className="mt-1 block text-xs text-text-muted">{t('beta.templateHelp')}</span>

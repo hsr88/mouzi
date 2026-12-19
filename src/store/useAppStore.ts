@@ -21,8 +21,14 @@ export interface RuleOptions {
   min_size: number | null; max_size: number | null;
   modified_after: string | null; modified_before: string | null;
   rename_template: string;
+  age: { comparison: "older" | "newer"; amount: number; unit: "days" | "months" } | null;
+  use_modified_date: boolean;
+  cleanup: { case: "keep" | "lower" | "upper"; separator: "space" | "hyphen" | "underscore"; remove: string } | null;
 }
-export const defaultRuleOptions: RuleOptions = { min_size: null, max_size: null, modified_after: null, modified_before: null, rename_template: '{stem}.{extension}' };
+export const defaultRuleOptions: RuleOptions = {
+  min_size: null, max_size: null, modified_after: null, modified_before: null,
+  rename_template: '{stem}.{extension}', age: null, cleanup: null, use_modified_date: false,
+};
 
 export interface WatchedFolder {
   id?: number;

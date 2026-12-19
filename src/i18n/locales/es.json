@@ -169,6 +169,38 @@
     "installRestart": "Instalar y reiniciar",
     "installing": "Instalando actualización..."
   },
+  "tools": {
+    "age": "Tiempo desde la última modificación",
+    "any": "Cualquiera",
+    "older": "Más de",
+    "newer": "Menos de",
+    "amount": "Cantidad",
+    "unit": "Unidad",
+    "days": "Días",
+    "months": "Meses",
+    "date": "Fecha para las carpetas de destino (UTC)",
+    "now": "Al organizar",
+    "modified": "Última modificación",
+    "example": "Ejemplo",
+    "clean": "Normalizar el nombre y los espacios (NFC)",
+    "case": "Mayúsculas y minúsculas",
+    "keep": "Conservar",
+    "lower": "Minúsculas",
+    "upper": "Mayúsculas",
+    "spaces": "Sustituir espacios por",
+    "space": "Un espacio",
+    "remove": "Caracteres que se quitarán",
+    "duplicate": "Duplicar regla",
+    "copy": "{{name}} (copia)",
+    "test": "Probar regla",
+    "testing": "Comprobando…",
+    "hint": "Elige un archivo para probar solo esta regla, aunque esté desactivada. No se modificará ningún archivo.",
+    "matched": "Coincide. Destino",
+    "nomatch": "No coincide.",
+    "ignored": "Coincide. Se ignoraría el archivo.",
+    "trash": "Coincide. El archivo iría a la papelera.",
+    "skipped": "Mouzi omite este archivo."
+  },
   "beta": {
     "updaterDisabled": "Las actualizaciones automáticas están desactivadas en esta beta privada. Instala las versiones de prueba manualmente.",
     "title": "Mouzi 0.2.0 Beta",
@@ -238,6 +270,9 @@
     "explorer": "«Add to Mouzi» en el Explorador de Windows",
     "explorerHelp": "Añade una entrada opcional al menú de las carpetas que abre un formulario de confirmación. En Windows 11, usa «Mostrar más opciones». Desactívala antes de mover o eliminar la aplicación portable.",
     "validation": {
+      "age": "Introduce un número entero entre 1 y 9999.",
+      "cleanup": "El nombre nuevo está vacío o no es válido. Revisa los caracteres que se quitarán.",
+      "file": "Elige un archivo existente.",
       "name": "Introduce un nombre para la regla.",
       "extensions": "Introduce extensiones válidas o * para cualquier archivo. Las entradas vacías se descartan.",
       "pattern": "Expresión regular no válida. Comprueba la sintaxis.",
@@ -257,5 +292,10 @@
       "history.changed": "El archivo organizado ha cambiado desde la operación. No se ha movido.",
       "history.unverified": "Esta operación antigua no tiene datos de verificación. Restaura el archivo manualmente."
     }
+  },
+  "store": {
+    "updates": "Microsoft Store gestiona las actualizaciones.",
+    "openStore": "Abrir Microsoft Store",
+    "setup": "Elige una carpeta para empezar a organizar. Esta edición tiene ajustes independientes y no añade comandos al menú contextual del Explorador."
   }
 }

@@ -169,6 +169,38 @@
     "installRestart": "Installer et redémarrer",
     "installing": "Installation de la mise à jour..."
   },
+  "tools": {
+    "age": "Temps depuis la dernière modification",
+    "any": "Sans limite",
+    "older": "Plus de",
+    "newer": "Moins de",
+    "amount": "Nombre",
+    "unit": "Unité",
+    "days": "Jours",
+    "months": "Mois",
+    "date": "Date des dossiers de destination (UTC)",
+    "now": "Date du classement",
+    "modified": "Dernière modification",
+    "example": "Exemple",
+    "clean": "Normaliser le nom et les espaces (NFC)",
+    "case": "Casse",
+    "keep": "Conserver",
+    "lower": "Minuscules",
+    "upper": "Majuscules",
+    "spaces": "Remplacer les espaces par",
+    "space": "Une espace",
+    "remove": "Caractères à supprimer",
+    "duplicate": "Dupliquer la règle",
+    "copy": "{{name}} (copie)",
+    "test": "Tester la règle",
+    "testing": "Vérification…",
+    "hint": "Choisissez un fichier pour tester cette règle seule, même désactivée. Aucun fichier ne sera modifié.",
+    "matched": "Correspondance. Destination",
+    "nomatch": "Aucune correspondance.",
+    "ignored": "Le fichier correspond et serait ignoré.",
+    "trash": "Le fichier correspond et irait à la corbeille.",
+    "skipped": "Mouzi ignore ce fichier."
+  },
   "beta": {
     "updaterDisabled": "Les mises à jour automatiques sont désactivées dans cette bêta privée. Installez les versions de test manuellement.",
     "title": "Mouzi 0.2.0 Bêta",
@@ -238,6 +270,9 @@
     "explorer": "« Add to Mouzi » dans l'Explorateur Windows",
     "explorerHelp": "Ajoute une entrée facultative au menu des dossiers, qui ouvre un formulaire de confirmation. Sous Windows 11, utilisez « Afficher plus d'options ». Désactivez-la avant de déplacer ou supprimer l'application portable.",
     "validation": {
+      "age": "Saisissez un entier de 1 à 9999.",
+      "cleanup": "Le nouveau nom est vide ou invalide. Vérifiez les caractères à supprimer.",
+      "file": "Choisissez un fichier existant.",
       "name": "Saisissez un nom de règle.",
       "extensions": "Saisissez des extensions valides ou * pour tous les fichiers. Les entrées vides sont ignorées.",
       "pattern": "Expression régulière invalide. Vérifiez la syntaxe.",
@@ -257,5 +292,10 @@
       "history.changed": "Le fichier organisé a changé depuis l'opération. Il n'a pas été déplacé.",
       "history.unverified": "Cette ancienne opération n'a pas de données de vérification. Restaurez le fichier manuellement."
     }
+  },
+  "store": {
+    "updates": "Les mises à jour sont gérées par le Microsoft Store.",
+    "openStore": "Ouvrir le Microsoft Store",
+    "setup": "Choisissez un dossier à organiser. Cette édition utilise ses propres paramètres et n’ajoute pas de commande au menu contextuel de l’Explorateur."
   }
 }

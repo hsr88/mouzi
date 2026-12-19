@@ -6,6 +6,7 @@ use serde::Serialize;
 use std::path::Path;
 use std::time::Instant;
 use tauri::{AppHandle, Manager};
+#[cfg(not(all(windows, feature = "msix-store")))]
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_notification::NotificationExt;
 
@@ -118,11 +119,17 @@ pub fn take_add_folder_request_cmd(state: tauri::State<AppState>) -> Option<Stri
 
 #[tauri::command]
 pub fn explorer_integration_cmd(enabled: bool) -> Result<(), String> {
+    if cfg!(feature = "msix-store") {
+        return Err("Explorer integration is unavailable in the Microsoft Store edition".into());
+    }
     crate::integration::set_enabled(enabled)
 }
 
 #[tauri::command]
 pub fn explorer_integration_status_cmd() -> (bool, bool) {
+    if cfg!(feature = "msix-store") {
+        return (false, false);
+    }
     (cfg!(target_os = "windows"), crate::integration::enabled())
 }
 
@@ -205,6 +212,18 @@ mod locale_tests {
 }
 
 #[tauri::command]
+pub async fn test_rule_cmd(
+    rule: Rule,
+    path: String,
+) -> Result<crate::rule_tools::TestResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::rule_tools::test_rule(rule, Path::new(&path))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
 pub fn get_rules_cmd() -> Result<Vec<Rule>, String> {
     get_rules().map_err(|e| e.to_string())
 }
@@ -243,7 +262,12 @@ pub async fn add_folder_cmd(
         .await
 }
 
-fn add_folder_locked(app: AppHandle, path: String, mode: &str, only_new: bool) -> Result<i64, String> {
+fn add_folder_locked(
+    app: AppHandle,
+    path: String,
+    mode: &str,
+    only_new: bool,
+) -> Result<i64, String> {
     let path = std::fs::canonicalize(&path).map_err(|e| e.to_string())?;
     if !path.is_dir() {
         return Err("Select an existing folder".into());
@@ -379,17 +403,35 @@ pub async fn undo_all_cmd(app: AppHandle) -> Result<i32, String> {
 #[tauri::command]
 pub fn get_version_cmd(app: AppHandle) -> Result<(String, String), String> {
     let version = app.package_info().version.to_string();
-    let release_date = "2026-09-27".to_string();
+    if cfg!(feature = "msix-test") {
+        return Ok((format!("{version} (MSIX test)"), "2026-10-17".into()));
+    }
+    let release_date = "2026-12-19".to_string();
     Ok((version, release_date))
 }
 
 #[tauri::command]
-pub fn get_settings_cmd() -> Result<AppSettings, String> {
-    get_settings().map_err(|e| e.to_string())
+pub async fn get_settings_cmd() -> Result<AppSettings, String> {
+    #[allow(unused_mut)]
+    let mut settings = get_settings().map_err(|e| e.to_string())?;
+    #[cfg(all(windows, feature = "msix-store", not(feature = "msix-test"), not(test)))]
+    {
+        settings.autostart = crate::store::autostart_enabled()?;
+    }
+    Ok(settings)
 }
 
 #[tauri::command]
-pub fn update_settings_cmd(settings: AppSettings) -> Result<(), String> {
+pub fn update_settings_cmd(mut settings: AppSettings) -> Result<(), String> {
+    if cfg!(feature = "msix-test") {
+        settings.autostart = false;
+        settings.auto_update_enabled = false;
+    }
+    #[cfg(all(windows, feature = "msix-store", not(feature = "msix-test"), not(test)))]
+    {
+        settings.auto_update_enabled = false;
+        settings.autostart = crate::store::autostart_enabled()?;
+    }
     update_settings(&settings).map_err(|e| e.to_string())
 }
 
@@ -467,7 +509,8 @@ pub async fn import_archive_cmd(path: String) -> Result<ArchiveImportSummary, St
     with_gui_operations_lock(move || {
         let extraction = crate::archive::extract_archive(Path::new(&path))?;
         let staging_path = extraction.staging_dir.to_string_lossy().to_string();
-        let results = scan_folder_locked(&staging_path, &crate::operations::new_run_id(), "archive")?;
+        let results =
+            scan_folder_locked(&staging_path, &crate::operations::new_run_id(), "archive")?;
 
         Ok(ArchiveImportSummary {
             extracted_count: extraction.extracted_files,
@@ -556,18 +599,51 @@ pub fn show_notification(app: AppHandle, title: String, body: String) {
 }
 
 #[tauri::command]
-pub fn enable_autostart_cmd(app: AppHandle) -> Result<(), String> {
-    app.autolaunch().enable().map_err(|e| e.to_string())
+pub async fn enable_autostart_cmd(app: AppHandle) -> Result<(), String> {
+    if cfg!(feature = "msix-test") {
+        return Err("Autostart is unavailable in the MSIX test package".into());
+    }
+    #[cfg(all(windows, feature = "msix-store"))]
+    {
+        let _ = app;
+        crate::store::set_autostart(true)
+    }
+    #[cfg(not(all(windows, feature = "msix-store")))]
+    {
+        app.autolaunch().enable().map_err(|e| e.to_string())
+    }
 }
 
 #[tauri::command]
-pub fn disable_autostart_cmd(app: AppHandle) -> Result<(), String> {
-    app.autolaunch().disable().map_err(|e| e.to_string())
+pub async fn disable_autostart_cmd(app: AppHandle) -> Result<(), String> {
+    if cfg!(feature = "msix-test") {
+        return Ok(());
+    }
+    #[cfg(all(windows, feature = "msix-store"))]
+    {
+        let _ = app;
+        crate::store::set_autostart(false)
+    }
+    #[cfg(not(all(windows, feature = "msix-store")))]
+    {
+        app.autolaunch().disable().map_err(|e| e.to_string())
+    }
 }
 
 #[tauri::command]
-pub fn is_autostart_enabled_cmd(app: AppHandle) -> Result<bool, String> {
-    app.autolaunch().is_enabled().map_err(|e| e.to_string())
+pub async fn is_autostart_enabled_cmd(app: AppHandle) -> Result<bool, String> {
+    if cfg!(feature = "msix-test") {
+        return Ok(false);
+    }
+    #[cfg(all(windows, feature = "msix-store"))]
+    {
+        let _ = app;
+        crate::store::autostart_enabled()
+    }
+    #[cfg(not(all(windows, feature = "msix-store")))]
+    {
+        app.autolaunch().is_enabled().map_err(|e| e.to_string())
+    }
 }
 
 #[tauri::command]
@@ -635,6 +711,11 @@ pub fn update_schedule_cmd(schedule: ScheduleSettings) -> Result<(), String> {
     settings.schedule_time_2 = schedule.schedule_time_2;
     settings.schedule_time_3 = schedule.schedule_time_3;
     settings.schedule_time_4 = schedule.schedule_time_4;
+    #[cfg(all(windows, feature = "msix-store", not(feature = "msix-test"), not(test)))]
+    {
+        settings.auto_update_enabled = false;
+        settings.autostart = crate::store::autostart_enabled()?;
+    }
     update_settings(&settings).map_err(|e| e.to_string())
 }
 

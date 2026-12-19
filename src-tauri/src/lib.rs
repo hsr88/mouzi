@@ -8,8 +8,11 @@ pub mod i18n;
 pub mod ignore;
 pub mod integration;
 pub mod operations;
+pub mod rule_tools;
 pub mod rules;
 pub mod scheduler;
+#[cfg(all(windows, feature = "msix-store"))]
+pub mod store;
 pub mod tray;
 pub mod watcher;
 
@@ -23,6 +26,7 @@ use std::time::Instant;
 #[cfg(target_os = "macos")]
 use tauri::ActivationPolicy;
 use tauri::Manager;
+#[cfg(not(feature = "msix-store"))]
 use tauri_plugin_autostart::ManagerExt;
 use watcher::FolderWatcher;
 
@@ -37,7 +41,13 @@ pub struct AppState {
 }
 
 pub(crate) fn app_data_dir() -> Option<PathBuf> {
-    let app_name = if env!("CARGO_PKG_VERSION").contains("beta") {
+    let app_name = if cfg!(feature = "download-test") {
+        "mouzi-download-test"
+    } else if cfg!(feature = "msix-test") {
+        "mouzi-msix-test"
+    } else if cfg!(feature = "msix-store") {
+        "mouzi-store"
+    } else if env!("CARGO_PKG_VERSION").contains("beta") {
         "mouzi-beta"
     } else {
         "mouzi"
@@ -49,21 +59,21 @@ pub(crate) fn app_data_dir() -> Option<PathBuf> {
 pub fn run() {
     let ignored_files = Arc::new(Mutex::new(HashMap::new()));
     let pending_open_folder: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
-    tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_process::init())
+    let builder = tauri::Builder::default();
+    #[cfg(not(feature = "msix-store"))]
+    let builder = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec!["--autostart"]),
-        ))
+        ));
+    builder
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if integration::settings_requested(&args) {
-                if let Some(window) = app.get_webview_window("settings") {
-                    let _ = window.unminimize();
-                }
                 tray::show_settings_window(app);
                 return;
             }
@@ -92,6 +102,11 @@ pub fn run() {
                     }
                 }
             }
+            #[cfg(feature = "msix-store")]
+            if !args.iter().any(|arg| arg == "--autostart") {
+                tray::show_settings_window(app);
+                return;
+            }
             tray::focus_existing_window(app);
         }))
         .manage(AppState {
@@ -113,6 +128,7 @@ pub fn run() {
             let app_handle = app.handle().clone();
 
             // Initialize database
+            let msix_store = cfg!(feature = "msix-store");
             let beta = env!("CARGO_PKG_VERSION").contains("beta");
             if let Some(data_dir) = app_data_dir() {
                 std::fs::create_dir_all(&data_dir).ok();
@@ -124,7 +140,7 @@ pub fn run() {
                 let first = settings.first_run;
                 if first {
                     let downloads = commands::get_downloads_folder();
-                    if !beta {
+                    if !beta && !msix_store {
                         let _ = db::add_watched_folder(&downloads, FOLDER_MODE_SILENT);
                     }
                     let _ = db::insert_default_rules(&downloads);
@@ -163,12 +179,15 @@ pub fn run() {
                 false
             };
 
-            if settings_requested || ((tray_unavailable || is_first_run || beta) && !autostart) {
+            if settings_requested
+                || ((tray_unavailable || is_first_run || beta || msix_store) && !autostart)
+            {
                 tray::show_settings_window(&app_handle);
             }
             integration::handle_folder_args(&app_handle, &args);
 
             // Sync autostart with user settings
+            #[cfg(not(feature = "msix-store"))]
             if let Ok(settings) = db::get_settings() {
                 let auto_manager = app.autolaunch();
                 if settings.autostart {
@@ -194,6 +213,7 @@ pub fn run() {
             greet,
             get_system_language,
             get_rules_cmd,
+            test_rule_cmd,
             add_rule_cmd,
             update_rule_cmd,
             delete_rule_cmd,

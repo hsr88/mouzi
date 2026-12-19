@@ -169,6 +169,38 @@
     "installRestart": "Installieren und neu starten",
     "installing": "Update wird installiert..."
   },
+  "tools": {
+    "age": "Zeit seit der letzten Änderung",
+    "any": "Beliebig",
+    "older": "Älter als",
+    "newer": "Neuer als",
+    "amount": "Anzahl",
+    "unit": "Einheit",
+    "days": "Tage",
+    "months": "Monate",
+    "date": "Datum für Zielordner (UTC)",
+    "now": "Beim Sortieren",
+    "modified": "Letzte Änderung",
+    "example": "Beispiel",
+    "clean": "Namen und Abstände bereinigen (NFC)",
+    "case": "Schreibweise",
+    "keep": "Beibehalten",
+    "lower": "Kleinbuchstaben",
+    "upper": "Großbuchstaben",
+    "spaces": "Leerzeichen ersetzen durch",
+    "space": "Ein Leerzeichen",
+    "remove": "Zu entfernende Zeichen",
+    "duplicate": "Regel duplizieren",
+    "copy": "{{name}} (Kopie)",
+    "test": "Regel testen",
+    "testing": "Wird geprüft…",
+    "hint": "Eine Datei nur mit dieser Regel testen, auch wenn sie deaktiviert ist. Die Dateien bleiben unverändert.",
+    "matched": "Treffer. Ziel",
+    "nomatch": "Kein Treffer.",
+    "ignored": "Treffer. Die Datei würde ignoriert.",
+    "trash": "Treffer. Die Datei käme in den Papierkorb.",
+    "skipped": "Mouzi überspringt diese Datei."
+  },
   "beta": {
     "updaterDisabled": "Automatische Updates sind in dieser privaten Beta deaktiviert. Installiere Testversionen manuell.",
     "title": "Mouzi 0.2.0 Beta",
@@ -238,6 +270,9 @@
     "explorer": "„Add to Mouzi“ im Windows-Explorer",
     "explorerHelp": "Fügt dem Ordnermenü einen optionalen Eintrag hinzu, der ein Formular zur Bestätigung öffnet. Unter Windows 11: „Weitere Optionen anzeigen“. Vor dem Verschieben oder Löschen der portablen App deaktivieren.",
     "validation": {
+      "age": "Eine ganze Zahl von 1 bis 9999 eingeben.",
+      "cleanup": "Der neue Name ist leer oder ungültig. Zu entfernende Zeichen prüfen.",
+      "file": "Eine vorhandene Datei auswählen.",
       "name": "Gib einen Regelnamen ein.",
       "extensions": "Gib gültige Erweiterungen oder * für beliebige Dateien ein. Leere Einträge werden verworfen.",
       "pattern": "Ungültiger regulärer Ausdruck. Prüfe die Syntax.",
@@ -257,5 +292,10 @@
       "history.changed": "Die organisierte Datei wurde seit der Aktion geändert. Sie wurde nicht verschoben.",
       "history.unverified": "Für diese ältere Aktion fehlen Prüfdaten. Stelle die Datei manuell wieder her."
     }
+  },
+  "store": {
+    "updates": "Updates werden vom Microsoft Store verwaltet.",
+    "openStore": "Microsoft Store öffnen",
+    "setup": "Wähle einen Ordner zum Organisieren aus. Diese Edition hat eigene Einstellungen und fügt keinen Befehl zum Explorer-Kontextmenü hinzu."
   }
 }

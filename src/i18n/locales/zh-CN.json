@@ -169,6 +169,38 @@
     "installRestart": "安装并重启",
     "installing": "正在安装更新..."
   },
+  "tools": {
+    "age": "距上次修改的时间",
+    "any": "不限",
+    "older": "超过",
+    "newer": "少于",
+    "amount": "数量",
+    "unit": "单位",
+    "days": "天",
+    "months": "个月",
+    "date": "目标文件夹使用的日期 (UTC)",
+    "now": "整理日期",
+    "modified": "最后修改日期",
+    "example": "示例",
+    "clean": "规范文件名和空格 (NFC)",
+    "case": "字母大小写",
+    "keep": "保持原样",
+    "lower": "小写",
+    "upper": "大写",
+    "spaces": "将空白替换为",
+    "space": "一个空格",
+    "remove": "要删除的字符",
+    "duplicate": "复制规则",
+    "copy": "{{name}}（副本）",
+    "test": "测试规则",
+    "testing": "正在检查…",
+    "hint": "选择文件，仅测试这条规则，即使规则已停用。不会更改任何文件。",
+    "matched": "匹配。目标位置",
+    "nomatch": "不匹配。",
+    "ignored": "匹配。将忽略此文件。",
+    "trash": "匹配。文件将移至回收站。",
+    "skipped": "Mouzi 会跳过此文件。"
+  },
   "beta": {
     "updaterDisabled": "此内部测试版已禁用自动更新。请手动安装测试版本。",
     "title": "Mouzi 0.2.0 测试版",
@@ -238,6 +270,9 @@
     "explorer": "在 Windows 文件资源管理器中添加“Add to Mouzi”",
     "explorerHelp": "在文件夹右键菜单中添加可选项，点击后打开确认表单。Windows 11 中请选择“显示更多选项”。移动或删除便携版应用前请先禁用此功能。",
     "validation": {
+      "age": "请输入 1 到 9999 之间的整数。",
+      "cleanup": "新名称为空或无效。请检查要删除的字符。",
+      "file": "请选择现有文件。",
       "name": "请输入规则名称。",
       "extensions": "请输入有效扩展名，或用 * 匹配所有文件。空白项会被忽略。",
       "pattern": "正则表达式无效。请检查语法。",
@@ -257,5 +292,10 @@
       "history.changed": "文件在整理后已更改。未移动该文件。",
       "history.unverified": "此旧操作没有验证记录。请手动恢复文件。"
     }
+  },
+  "store": {
+    "updates": "更新由 Microsoft Store 管理。",
+    "openStore": "打开 Microsoft Store",
+    "setup": "选择要整理的文件夹。此版本使用独立设置，不会在文件资源管理器的右键菜单中添加命令。"
   }
 }
