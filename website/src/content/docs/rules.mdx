@@ -4,12 +4,18 @@ description: Match files by extension and regular expression, set priorities and
 section: Rules
 order: 1
 platforms: [windows, linux]
-updated: 2026-09-27
+updated: 2026-12-19
 ---
 
 A rule combines an extension condition, an optional regular expression and a destination. Mouzi checks enabled rules from the lowest priority number to the highest and uses the first match.
 
-Rules are global. The same list is applied to every watched folder.
+Rules created in the editor apply to every watched folder. Imported rules may be scoped to a specific folder.
+
+## Test or duplicate a rule
+
+Select **Test rule** in the editor and pick a file. Mouzi checks the current draft, even if disabled, without saving it or changing any files. The result shows a proposed destination, a Trash or ignore action, a skipped file or a failed match. An isolated test does not check the priority of other rules or reserve a destination. Preview the whole folder to see the winning rules and collisions across the batch.
+
+Use **Duplicate rule** on a rule row to open an independent copy. The copy starts disabled. Change the name or conditions and choose **Save**, then enable it when ready. Cancel leaves the original alone.
 
 ## Extension matching
 
@@ -48,9 +54,21 @@ When both extensions and a pattern are present, both must match. Invalid pattern
 
 Set minimum/maximum size in whole bytes and an inclusive modification-date range. Dates use UTC and cover the full selected day. Extensions, patterns and additional conditions combine with **AND**. Leave a field empty for no limit. Creation dates are not used.
 
+## Relative file age
+
+Choose **Older than** or **Newer than** and enter 1 to 9999 days or calendar months. Mouzi compares the file's last modification time with the time of the scan in UTC. One day means 24 hours. One month before March 31 is the last day of February. An exact boundary matches neither condition.
+
+For example, use a 30-day age filter on a PDF rule with a scheduled scan. A file is checked when the rule runs. Crossing the age threshold does not itself trigger a scan. Copying an old file into a folder may preserve its old modification date.
+
+## Clean up names on move
+
+Enable **Clean up the name and spacing** on a move rule. Mouzi normalizes Unicode to NFC, trims whitespace and replaces each run of whitespace with one space, hyphen or underscore. Choose lowercase, uppercase or the original case. Enter individual characters to remove, such as `!()`. The list uses literal characters.
+
+For example, lowercase and underscores turn `Travel  Notes.PDF` into `travel_notes.PDF`. The last extension is left intact unless extension mapping is enabled. If the result already exists, Mouzi proposes `travel_notes (1).PDF`. An unsafe or empty name stops the operation.
+
 ## Rename only
 
-Choose **Rename only** to keep the file in its current folder. Templates support `{stem}`, `{filename}`, `{extension}`, `{year}`, `{month}` and `{day}`; dates use the organization day in UTC. For example, `{stem}-{year}.{extension}` adds the year without moving the file.
+Choose **Rename only** to keep the file in its current folder. Templates support `{stem}`, `{filename}`, `{extension}`, `{year}`, `{quarter}`, `{month}` and `{day}`. Dates here use the organization day in UTC. For example, `{stem}-{year}.{extension}` adds the year without moving the file.
 
 Invalid path characters, traversal, unsupported placeholders and reserved names are rejected. Collisions receive a numeric suffix. New rename operations can be undone from History.
 
@@ -105,6 +123,12 @@ Dangerous file moved by Mouzi: {file}
 ## Import and export
 
 Use **Settings → Rules** to export all rules as JSON. Import can either append rules or replace the current set. Keep an export before using the replace option; replacing is intentional and cannot be undone from History.
+
+## Command line
+
+Run `mouzi --settings` to open Settings. Use `mouzi --list-rules` or `mouzi --list-rules --json` to inspect the saved rules without opening the window.
+
+**Running a forced rule changes files immediately.** For example, `mouzi --force-rule "Invoices" -- "bill.pdf"` applies a single enabled rule by name. It bypasses extension and pattern matching. Folder scope, file size, age, date and safety checks still apply. A Trash rule sends the file to the system Trash without a confirmation dialog. Use **Test rule** in the editor for a read-only check.
 
 ## Starter rules
 

@@ -4,7 +4,7 @@ description: Keep selected files out of rules and understand Mouzi's built-in sa
 section: Rules
 order: 3
 platforms: [windows, linux]
-updated: 2026-08-27
+updated: 2026-12-19
 ---
 
 Mouzi applies built-in exclusions and then reads an optional `.mouziignore` file from each watched folder.
@@ -55,4 +55,4 @@ report\#final.pdf # keep the approved copy
 
 Exclusions are not a substitute for download safety. In Silent mode Mouzi also waits for the configured grace period, five minutes by default, before processing a new file. The setting accepts values from zero to seven days. With lock checking enabled, a file that is still in use is left in place.
 
-Choosing **Organize now** or running a scheduled pass bypasses the grace period but still respects lock checking and exclusions.
+Scheduled passes respect the grace period. Choosing **Organize now** can skip the delay. Lock checks and exclusions still apply.

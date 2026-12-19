@@ -53,35 +53,35 @@ const it: Copy = {
 
 const release016Copy = {
   es: {
-    smartScreen: 'La versión 0.2.1 no está firmada con Authenticode mientras se prepara la firma de producción con SignPath Foundation. Descarga solo desde mouzi.cc o GitHub oficial.',
+    smartScreen: 'La versión 0.3.0 no está firmada con Authenticode mientras se prepara la firma de producción con SignPath Foundation. Descarga solo desde mouzi.cc o GitHub oficial.',
     quickToggle: 'Activa o desactiva una regla sin abrir el editor.',
     extensionless: 'Detecta por su contenido archivos reconocibles sin extensión y aplica las reglas existentes.',
     scheduled: ['Organización programada','Hasta cuatro ejecuciones automáticas al día o modo manual.'] as Pair,
     roadmap: ['Organización más segura, lotes selectivos y actualizaciones automáticas','Añade paquetes de actualización firmados, lotes de archivos seleccionados, acciones en la Papelera, normalización de extensiones, avisos personalizados, confirmación del historial y el término Organizar.'] as Pair,
   },
   pl: {
-    smartScreen: 'Wersja 0.2.1 nie jest podpisana Authenticode podczas przygotowania podpisu SignPath Foundation. Pobieraj tylko z mouzi.cc lub oficjalnego GitHuba.',
+    smartScreen: 'Wersja 0.3.0 nie jest podpisana Authenticode podczas przygotowania podpisu SignPath Foundation. Pobieraj tylko z mouzi.cc lub oficjalnego GitHuba.',
     quickToggle: 'Włączaj i wyłączaj regułę bez otwierania edytora.',
     extensionless: 'Rozpoznaje po zawartości pliki bez rozszerzeń i stosuje istniejące reguły.',
     scheduled: ['Organizacja według harmonogramu','Do czterech automatycznych uruchomień dziennie lub tryb ręczny.'] as Pair,
     roadmap: ['Bezpieczniejsza organizacja, wybrane partie i automatyczne aktualizacje','Dodaje podpisane pakiety aktualizacji, partie wybranych plików, działania przez Kosz, normalizację rozszerzeń, własne powiadomienia, potwierdzenie historii i nazewnictwo Organizuj.'] as Pair,
   },
   de: {
-    smartScreen: '0.2.1 ist noch nicht mit Authenticode signiert, während die SignPath-Produktionssignatur vorbereitet wird. Nur von mouzi.cc oder GitHub laden.',
+    smartScreen: '0.3.0 ist noch nicht mit Authenticode signiert, während die SignPath-Produktionssignatur vorbereitet wird. Nur von mouzi.cc oder GitHub laden.',
     quickToggle: 'Regeln ohne Öffnen des Editors ein- oder ausschalten.',
     extensionless: 'Erkennt bekannte Dateien ohne Endung am Inhalt und wendet vorhandene Regeln an.',
     scheduled: ['Geplante Organisation','Bis zu vier automatische Läufe täglich oder vollständig manuell.'] as Pair,
     roadmap: ['Sicherere Organisation, ausgewählte Stapel und automatische Updates','Bietet signierte Updatepakete, ausgewählte Dateistapel, Papierkorb-Aktionen, Endungsnormalisierung, eigene Benachrichtigungen, Verlaufsbestätigung und klare Organisieren-Bezeichnungen.'] as Pair,
   },
   fr: {
-    smartScreen: 'La 0.2.1 n’est pas signée avec Authenticode pendant la préparation SignPath. Téléchargez uniquement depuis mouzi.cc ou GitHub officiel.',
+    smartScreen: 'La 0.3.0 n’est pas signée avec Authenticode pendant la préparation SignPath. Téléchargez uniquement depuis mouzi.cc ou GitHub officiel.',
     quickToggle: 'Activez ou désactivez une règle sans ouvrir l’éditeur.',
     extensionless: 'Reconnaît le contenu des fichiers sans extension et applique les règles existantes.',
     scheduled: ['Organisation planifiée','Jusqu’à quatre passages automatiques par jour ou mode manuel.'] as Pair,
     roadmap: ['Organisation plus sûre, lots sélectionnés et mises à jour automatiques','Ajoute des paquets de mise à jour signés, des lots sélectionnés, la Corbeille, la normalisation des extensions, les notifications personnalisées, la confirmation de l’historique et le terme Organiser.'] as Pair,
   },
   it: {
-    smartScreen: 'La 0.2.1 non è firmata con Authenticode durante la preparazione SignPath. Scarica solo da mouzi.cc o GitHub ufficiale.',
+    smartScreen: 'La 0.3.0 non è firmata con Authenticode durante la preparazione SignPath. Scarica solo da mouzi.cc o GitHub ufficiale.',
     quickToggle: 'Attiva o disattiva una regola senza aprire l’editor.',
     extensionless: 'Riconosce dal contenuto i file senza estensione e applica le regole esistenti.',
     scheduled: ['Organizzazione programmata','Fino a quattro esecuzioni automatiche al giorno o modalità manuale.'] as Pair,
@@ -100,6 +100,34 @@ for (const lang of Object.keys(localizedPages) as Array<keyof typeof localizedPa
   page.features.details[5] = release.scheduled;
 }
 
+const ruleTools = {
+  "pl": [
+    "Test reguły, wiek plików i nazwy folderów",
+    "Sprawdź regułę na jednym pliku bez przenoszenia go albo utwórz wyłączoną kopię do edycji. Filtruj według czasu od ostatniej modyfikacji. Twórz foldery według daty i kwartału, porządkuj odstępy, wielkość liter i znaki w nazwach.",
+    "Mouzi pomija pliki tymczasowe i puste. Tryb automatyczny i harmonogram uwzględniają okres ochronny. Ręczne porządkowanie może go pominąć."
+  ],
+  "es": [
+    "Pruebas de reglas, antigüedad y nombres de archivo",
+    "Prueba una regla con un archivo sin moverlo o crea una copia desactivada para editarla. Filtra por el tiempo desde la última modificación. Crea carpetas por fecha y trimestre y normaliza los nombres de archivo.",
+    "Mouzi omite archivos temporales y vacíos. Tanto el modo automático como las tareas programadas respetan la espera. El modo manual puede omitirla."
+  ],
+  "de": [
+    "Regeln testen, Dateialter und Dateinamen",
+    "Teste eine Regel an einer Datei, ohne sie zu verschieben. Du kannst auch eine deaktivierte Kopie bearbeiten. Filtere nach der Zeit seit der letzten Änderung, erstelle Ordner nach Datum und Quartal und vereinheitliche Dateinamen.",
+    "Mouzi überspringt temporäre und leere Dateien. Automatische und geplante Durchläufe beachten die Wartezeit. Manuelle Durchläufe können sie überspringen."
+  ],
+  "fr": [
+    "Test des règles, ancienneté et noms de fichiers",
+    "Testez une règle sur un fichier sans le déplacer ou modifiez une copie désactivée. Filtrez selon le temps écoulé depuis la dernière modification. Créez des dossiers par date et trimestre et normalisez les noms de fichiers.",
+    "Mouzi ignore les fichiers temporaires et vides. Les tâches automatiques et planifiées respectent le délai. Le classement manuel peut passer outre."
+  ],
+  "it": [
+    "Prova delle regole, età e nomi dei file",
+    "Prova una regola su un file senza spostarlo oppure modifica una copia disattivata. Filtra i file per tempo trascorso dall’ultima modifica. Crea cartelle per data e trimestre e uniforma i nomi dei file.",
+    "Mouzi ignora i file temporanei e vuoti. Le attività automatiche e pianificate rispettano il tempo di attesa. Le operazioni manuali possono saltarlo."
+  ]
+};
+
 const previewRoadmap: Record<keyof typeof localizedPages, Pair> = {
   pl: ['Podgląd, tryb Proponuj i zmiana nazwy', 'Zatwierdzanie operacji, tylko nowe pliki, szablony nazw i ostrzeżenia. Integracja z Eksploratorem Windows.'],
   es: ['Vista previa, Sugerir y renombrado', 'Confirma operaciones, procesa archivos nuevos y usa plantillas. Integración con el Explorador.'],
@@ -108,7 +136,9 @@ const previewRoadmap: Record<keyof typeof localizedPages, Pair> = {
   it: ['Anteprima, suggerimenti e rinomina', 'Conferma operazioni, elabora file nuovi e usa modelli. Integrazione con Esplora file.'],
 };
 for (const lang of Object.keys(localizedPages) as Array<keyof typeof localizedPages>) {
-  localizedPages[lang].roadmap.items.push(previewRoadmap[lang]);
+  const [title, description, waiting] = ruleTools[lang];
+  localizedPages[lang].faq.items[3][1] = waiting;
+  localizedPages[lang].roadmap.items.push(previewRoadmap[lang], [title, description]);
 }
 
 export const corePageCopy = localizedPages satisfies Record<'es'|'pl'|'de'|'fr'|'it', Copy>;

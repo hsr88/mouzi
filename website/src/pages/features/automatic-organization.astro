@@ -40,7 +40,7 @@ import { breadcrumbLd } from '../../lib/seo';
         Files may appear before a browser has finished writing them. In Silent mode, Mouzi waits through a grace
         period and skips <code>.crdownload</code>, <code>.part</code>, <code>.download</code> and <code>.tmp</code>
         files. It also ignores zero-byte placeholders and, when lock checking is enabled, skips files that another
-        process holds open. Manual and scheduled organization runs do not wait through the grace period.
+        process holds open. Scheduled runs respect the delay. Manual organization can skip it.
       </p>
 
       <h2>History and undo</h2>

@@ -4,7 +4,7 @@ description: Choose an installer, understand SmartScreen, autostart, portable mo
 section: Platforms
 order: 1
 platforms: [windows]
-updated: 2026-09-27
+updated: 2026-12-19
 ---
 
 Mouzi supports 64-bit Windows 10 and Windows 11.
@@ -17,11 +17,13 @@ Mouzi supports 64-bit Windows 10 and Windows 11.
 | MSI | Managed deployment | Useful with enterprise deployment tools |
 | Portable EXE | Testing or no-install use | Runs directly, but still uses your Windows profile for data |
 
-Mouzi 0.2.1 checks the signed public updater feed by default. When a newer version is available, you can install it from the popup or About screen and restart Mouzi. Disable automatic checks under **Settings → General** if you prefer manual downloads.
+The direct Windows build of Mouzi 0.3.0 checks the signed public updater feed by default. When a newer version is available, you can install it from the popup or About screen and restart Mouzi. Disable automatic checks under **Settings → General** if you prefer manual downloads.
 
 ## SmartScreen and signatures
 
-The current public 0.2.1 Windows files are unsigned with Authenticode and may show **Windows protected your PC**. Only continue if the file came from [mouzi.cc](/download/windows) or the official [GitHub release](https://github.com/hsr88/mouzi/releases).
+The Microsoft Store edition uses a separate profile, receives updates through the Store and does not register Explorer context commands.
+
+The direct 0.3.0 Windows files are unsigned with Authenticode and may show **Windows protected your PC**. Only continue if the file came from [mouzi.cc](/download/windows) or the official [GitHub release](https://github.com/hsr88/mouzi/releases).
 
 Production signing through SignPath is being prepared for a future release. Do not assume a file is signed merely because it is newer; check it in PowerShell:
 

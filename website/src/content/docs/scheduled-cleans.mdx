@@ -4,7 +4,7 @@ description: Run up to four automatic organization passes per day and understand
 section: Start here
 order: 4
 platforms: [windows, linux]
-updated: 2026-09-27
+updated: 2026-12-19
 ---
 
 The scheduler organizes files at selected local times while Mouzi is running. It is useful when you prefer batches over processing each arrival.
@@ -23,7 +23,7 @@ If you want a folder organized only when you choose, keep it in Manual mode and 
 
 ## Grace period and safety
 
-A scheduled run bypasses the grace period, just like pressing Organize now. It still applies:
+A scheduled run waits for the configured grace period after a file's last modification. Only an explicit manual run can skip that delay. Scheduled runs also apply the following checks.
 
 - built-in file exclusions
 - the folder's `.mouziignore`

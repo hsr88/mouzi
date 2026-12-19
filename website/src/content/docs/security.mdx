@@ -4,7 +4,7 @@ description: Understand Mouzi's local design, Windows signing status, release so
 section: Reference
 order: 4
 platforms: [windows, linux]
-updated: 2026-09-27
+updated: 2026-12-19
 ---
 
 Mouzi stores settings, rules and history locally. The application does not require an account, upload your files or implement telemetry. Optional update checks query the public GitHub release feed and can be disabled in Settings.
@@ -20,7 +20,7 @@ The source and release workflows are public in the [GitHub repository](https://g
 
 ## Windows code signing
 
-Public version 0.2.1 remains unsigned with Authenticode. SignPath production signing is being prepared for a future Windows release, but a pending integration does not retroactively sign older files.
+The direct Windows build of 0.3.0 remains unsigned with Authenticode. SignPath production signing is being prepared for a future Windows release, but a pending integration does not retroactively sign older files.
 
 Check a downloaded EXE or MSI yourself:
 
@@ -50,7 +50,7 @@ Updater-compatible NSIS and AppImage packages also carry Tauri updater signature
 
 ## File-system safety
 
-Mouzi moves files according to user-defined rules and creates destination directories. It avoids overwriting an existing destination file by adding a timestamp. Built-in exclusions, a grace period and optional file-lock checks reduce the chance of moving incomplete files, but users should test broad rules in Manual mode.
+Mouzi moves files according to user-defined rules and creates destination directories. It avoids overwriting an existing destination file by adding a numeric suffix. Built-in exclusions, a grace period and optional file-lock checks reduce the chance of moving incomplete files, but users should test broad rules in Manual mode.
 
 ## Report a vulnerability
 

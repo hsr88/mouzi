@@ -6,7 +6,7 @@ import { site } from '../config/site';
 const faqs = [
   {
     q: 'Is Mouzi really free?',
-    a: 'Yes. Mouzi is MIT-licensed open source. There is no paid tier, no trial and no feature gating. Sponsorship exists to fund development time, not to unlock anything.',
+    a: 'Yes. The GitHub builds are free and open source under the MIT license. Buying the Windows edition in the Microsoft Store supports development and gives you updates through the Store.',
   },
   {
     q: 'Does Mouzi upload my files anywhere?',
@@ -18,11 +18,11 @@ const faqs = [
   },
   {
     q: 'Will Mouzi move a file that is still downloading?',
-    a: 'Mouzi reduces that risk by waiting through a grace period, skipping browser temporary files such as .crdownload and .part, ignoring zero-byte placeholders and checking whether another process has locked the file. Manual and scheduled organization runs process files immediately, so use them after downloads finish.',
+    a: 'Mouzi reduces that risk by waiting through a grace period, skipping browser temporary files such as .crdownload and .part, ignoring zero-byte placeholders and checking whether another process has locked the file. Scheduled runs also wait. Manual organization can skip the delay, so wait for downloads to finish first.',
   },
   {
     q: 'Why does Windows SmartScreen warn about the installer?',
-    a: 'Public version 0.2.1 is unsigned with Authenticode while production signing through SignPath Foundation is being prepared for a future release. Windows may therefore show an unknown-publisher warning. Download Mouzi only from mouzi.cc or the official GitHub release, and check the security guide before running it.',
+    a: 'The direct Windows build of 0.3.0 is unsigned with Authenticode while production signing through SignPath Foundation is being prepared for a future release. Windows may therefore show an unknown-publisher warning. Download Mouzi only from mouzi.cc or the official GitHub release, and check the security guide before running it.',
   },
   {
     q: 'Which platforms are supported?',

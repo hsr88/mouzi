@@ -4,7 +4,7 @@ description: Diagnose files that did not move, unexpected rule matches, missing 
 section: Reference
 order: 1
 platforms: [windows, linux]
-updated: 2026-09-27
+updated: 2026-12-19
 ---
 
 ## A file did not move
@@ -25,7 +25,7 @@ An invalid regular expression does not match. Extension matching is case-insensi
 
 Open **History** and try **Undo** before renaming, moving or deleting the destination file. Then inspect rule priority and remember that rules are shared by every watched folder.
 
-Relative destinations are created inside the source watched folder. Placeholders use the UTC date at move time, which can differ from your local date around midnight.
+Relative destinations are created inside the source watched folder. Check the rule's date source. Both the organization time and the file's last modification time use UTC, which can differ from your local date around midnight.
 
 ## Undo failed
 
@@ -37,7 +37,7 @@ Starting a folder in Silent mode scans existing top-level files as well as watch
 
 ## Windows says the app is unrecognized
 
-Public version 0.2.1 is unsigned with Authenticode and can trigger SmartScreen. Verify that the file came from [the official download page](/download/windows). Read [Mouzi on Windows](/docs/windows) before choosing **Run anyway**.
+The Windows installers and portable EXE on GitHub have no Authenticode signature, so SmartScreen may show a warning. Compare the file’s SHA-256 checksum with the one on the [official download page](/download/windows). If they differ, do not run the file. The Microsoft Store edition is signed by Microsoft. See [Mouzi on Windows](/docs/windows).
 
 ## The Linux tray icon is missing
 

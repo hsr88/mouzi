@@ -4,7 +4,7 @@ description: Build destination folders with date, extension and file-name placeh
 section: Rules
 order: 2
 platforms: [windows, linux]
-updated: 2026-08-09
+updated: 2026-12-19
 ---
 
 Destinations accept placeholders that are resolved when Mouzi moves a file.
@@ -13,13 +13,16 @@ Destinations accept placeholders that are resolved when Mouzi moves a file.
 
 | Placeholder | Resolves to | Example |
 | --- | --- | --- |
-| `{year}` | Four-digit UTC year at move time | `2026` |
-| `{month}` | Two-digit UTC month at move time | `08` |
-| `{day}` | Two-digit UTC day at move time | `09` |
+| `{year}` | Four-digit UTC year | `2026` |
+| `{quarter}` | Calendar quarter, from 1 to 4 | `3` |
+| `{month}` | Two-digit UTC month | `08` |
+| `{day}` | Two-digit UTC day | `09` |
 | `{extension}` | Lowercase extension without the dot | `pdf` |
 | `{filename}` | Complete file name, including its extension | `report.pdf` |
 
-The date is not read from file metadata and is not the file's creation date. Mouzi uses the current UTC date at the moment of the move.
+Under **Date for destination folders (UTC)**, choose **When organized** (the default for existing rules) or **Last modified**. File creation dates are never used. If the modification timestamp is unavailable, the rule cannot build a destination using that date.
+
+For example, `Invoices/{year}-Q{quarter}` places a PDF last modified on March 15, 2025 in `Invoices/2025-Q1` when you choose **Last modified**. Organizing the same file in December 2026 with the default setting gives `Invoices/2026-Q4`. The letter Q is part of the template.
 
 ## Examples
 

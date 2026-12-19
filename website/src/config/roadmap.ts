@@ -49,7 +49,7 @@ export const roadmap: RoadmapItem[] = [
   {
     title: 'AppImage icon fix',
     description:
-      'The AppImage contains a broken absolute icon symlink from the CI runner path, which breaks AppManager installs.',
+      'Replace the broken absolute icon link and test AppImage installation with AppManager.',
     status: 'shipped',
     issue: `${ISSUES}/53`,
     target: 'v0.1.6',
@@ -113,5 +113,12 @@ export const roadmap: RoadmapItem[] = [
     description: 'Approve selected operations, process only new files, rename in place and review misleading executable filenames. Optional Windows Explorer folder integration.',
     status: 'shipped',
     target: 'v0.2.0',
+  },
+  {
+    title: 'Rule testing, duplication, file age and name cleanup',
+    description: 'Test one file, copy rules, filter by time since modification and sort into dated folders by quarter.',
+    status: 'shipped',
+    target: 'v0.3.0',
+    issue: 'https://github.com/hsr88/mouzi/issues/73',
   },
 ];

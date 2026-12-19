@@ -1,0 +1,18 @@
+---
+version: 0.3.0
+date: 2026-12-19
+title: Test rules, organize by file age and clean up names
+---
+
+Try a draft on one file before you save it. **Test rule** shows whether it matches and where the file would go. **Duplicate rule** gives you a disabled copy to edit without changing the original.
+
+- Match files older or newer than a chosen number of days or calendar months since their last modification.
+- Sort into folders by the date of organization or the last modification date. Use `{quarter}` in a path such as `Invoices/{year}-Q{quarter}`.
+- Clean up spacing, letter case and chosen characters in filenames on move. The optional setting uses Unicode NFC. Conflicts receive a numeric suffix.
+- Launch Settings with `--settings`, including on Linux desktops without a tray. Use `--list-rules` to see saved rules or `--force-rule` to apply one to explicit files.
+- Scheduled runs respect the download grace period. Windows retries busy downloads. Window activation no longer waits for WebView creation inside the same callback.
+- Improved Simplified Chinese detection. The new editor controls are available in all 11 app languages.
+
+Existing rules keep their behavior until you choose the new options. See [rules](/docs/rules) and [dynamic paths](/docs/dynamic-paths) for examples.
+
+[Direct downloads](/download) are free. Direct Windows downloads have no Authenticode signature. The Microsoft Store edition receives its updates separately through the Store.

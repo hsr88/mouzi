@@ -144,9 +144,9 @@ If you want to add a new language, open an issue first so we can confirm the lan
 
 | Installer | Size | Best For |
 |-----------|------|----------|
-| [`Mouzi_0.3.0_x64-setup.exe`](https://mouzi.cc/download) | [Size](https://mouzi.cc/download) | Regular users (auto-installer) |
-| [`Mouzi_0.3.0_x64_en-US.msi`](https://mouzi.cc/download) | [Size](https://mouzi.cc/download) | Enterprise / Active Directory |
-| [`Mouzi_0.3.0_x64-portable.exe`](https://mouzi.cc/download) | [Size](https://mouzi.cc/download) | Power users (no install) |
+| [`Mouzi_0.3.0_x64-setup.exe`](https://mouzi.cc/download) | 4.8 MB | Regular users (auto-installer) |
+| [`Mouzi_0.3.0_x64_en-US.msi`](https://mouzi.cc/download) | 6.8 MB | Enterprise / Active Directory |
+| [`Mouzi_0.3.0_x64-portable.exe`](https://mouzi.cc/download) | 18.7 MB | Power users (no install) |
 
 > ⚠️ **Windows 10/11.** Requires the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) (pre-installed on most systems).
 
@@ -154,9 +154,9 @@ If you want to add a new language, open an issue first so we can confirm the lan
 
 | Package | Size | Best For |
 |---------|------|----------|
-| [`Mouzi_0.3.0_amd64.AppImage`](https://mouzi.cc/download/linux) | [Size](https://mouzi.cc/download) | Universal — works on most distros |
-| [`Mouzi_0.3.0_amd64.deb`](https://mouzi.cc/download/linux) | [Size](https://mouzi.cc/download) | Debian, Ubuntu, Mint, Pop!_OS |
-| [`Mouzi-0.3.0-1.x86_64.rpm`](https://mouzi.cc/download/linux) | [Size](https://mouzi.cc/download) | Fedora, openSUSE, RHEL |
+| [`Mouzi_0.3.0_amd64.AppImage`](https://mouzi.cc/download/linux) | 82.9 MB | Universal — works on most distros |
+| [`Mouzi_0.3.0_amd64.deb`](https://mouzi.cc/download/linux) | 8.7 MB | Debian, Ubuntu, Mint, Pop!_OS |
+| [`Mouzi-0.3.0-1.x86_64.rpm`](https://mouzi.cc/download/linux) | 8.7 MB | Fedora, openSUSE, RHEL |
 
 > 🐧 **Linux requirements:** `libwebkit2gtk-4.1` and `libayatana-appindicator3`. Most modern distros have these pre-installed.
 
@@ -279,7 +279,7 @@ Beta builds use their separate beta profile, just as the GUI does.
 
 JSON is written to standard output; errors are written to standard error. Exit
 codes are `0` for success, `1` for a read/output error, and `2` for invalid command
-arguments. `--json` requires `--list-rules`. On Windows, use `mouzi.exe` instead
+arguments. For listing rules, use `--list-rules --json`. On Windows, use `mouzi.exe` instead
 of `mouzi` if the executable is not on your path; in PowerShell, prefix a local
 executable with `.\`.
 

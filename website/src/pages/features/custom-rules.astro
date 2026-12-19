@@ -32,7 +32,11 @@ import { breadcrumbLd } from '../../lib/seo';
         file starting with <code>Screenshot</code> or every invoice with a number in its name.
       </p>
 
-      <h2>Destinations that build themselves</h2>
+      <h2>Test a rule with one file</h2>
+      <p>Duplicate a rule and edit the disabled copy. Try a file last modified more than 30 days ago. Test rule shows the match and proposed name without moving the file. You can normalize letter case, spaces and punctuation as part of a move.</p>
+
+      <h2>Choose a date for the destination</h2>
+      <p>Group files by last modification or organization date. Add <code>{'{quarter}'}</code> to the path to group invoices by calendar quarter.</p>
       <p>
         Destinations accept placeholders: <code>{'{year}'}</code>, <code>{'{month}'}</code>, <code>{'{day}'}</code>,
         <code>{'{extension}'}</code> and <code>{'{filename}'}</code>. One rule like
