@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore } from "../store/useAppStore";
+import { errorText } from "./BetaControls";
 import {
   FolderOpen,
   Sparkles,
@@ -69,6 +70,7 @@ export default function Popup() {
   const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set());
   const [availableUpdate, setAvailableUpdate] = useState<Update | null>(null);
   const [updateBusy, setUpdateBusy] = useState(false);
+  const [undoError, setUndoError] = useState("");
 
   const pendingPath = (folder: string, file: string) => {
     const separator = folder.includes("\\") ? "\\" : "/";
@@ -267,6 +269,7 @@ export default function Popup() {
         <div className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-2">
           {t("popup.recentActions")}
         </div>
+        {undoError && <p role="alert" className="mb-2 text-sm text-red-700 dark:text-red-300">{undoError}</p>}
         {logs.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-6 text-sm text-text-muted">
             <Inbox size={28} className="mb-2 opacity-60" />
@@ -299,7 +302,11 @@ export default function Popup() {
                       <FolderOpen size={12} />
                     </button>
                     <button
-                      onClick={() => undoAction(log.id!)}
+                      onClick={async () => {
+                        setUndoError("");
+                        try { await undoAction(log.id!); }
+                        catch (error) { setUndoError(errorText(error)); }
+                      }}
                       className="p-1 rounded hover:bg-border text-text-muted hover:text-text"
                       title={t("popup.undo")}
                       aria-label={t("popup.undo")}

@@ -1,6 +1,6 @@
 use crate::db::*;
 use crate::ignore::{load_mouziignore, save_mouziignore};
-use crate::rules::{manual_scan_folder, process_file};
+use crate::rules::{process_file_locked, scan_folder_locked};
 use crate::AppState;
 use serde::Serialize;
 use std::path::Path;
@@ -8,6 +8,17 @@ use std::time::Instant;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_notification::NotificationExt;
+
+async fn with_gui_operations_lock<T: Send + 'static>(
+    operation: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = crate::operations::lock_operations_for_gui()?;
+        operation()
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
 
 #[tauri::command]
 pub async fn preview_cmd(paths: Option<Vec<String>>) -> Result<crate::operations::Preview, String> {
@@ -37,11 +48,14 @@ pub fn history_cmd(filter: crate::operations::HistoryFilter) -> Result<Vec<Actio
 }
 
 #[tauri::command]
-pub fn undo_selected_cmd(
-    mut ids: Vec<i64>,
-    state: tauri::State<AppState>,
+pub async fn undo_selected_cmd(
+    ids: Vec<i64>,
+    app: AppHandle,
 ) -> Result<Vec<crate::operations::OperationResult>, String> {
-    let _guard = crate::operations::OPERATION_LOCK.lock().unwrap();
+    with_gui_operations_lock(move || Ok(undo_selected(ids, &app.state::<AppState>()))).await
+}
+
+fn undo_selected(mut ids: Vec<i64>, state: &AppState) -> Vec<crate::operations::OperationResult> {
     ids.sort_unstable_by(|a, b| b.cmp(a));
     ids.dedup();
     let mut results = Vec::new();
@@ -68,18 +82,20 @@ pub fn undo_selected_cmd(
             error: result.err(),
         });
     }
-    Ok(results)
+    results
 }
 
 #[tauri::command]
-pub fn set_only_new_cmd(app: tauri::AppHandle, id: i64, enabled: bool) -> Result<(), String> {
-    let _guard = crate::operations::OPERATION_LOCK.lock().unwrap();
-    set_only_new(id, enabled)?;
-    app.state::<AppState>()
-        .watcher
-        .lock()
-        .unwrap()
-        .refresh(app.clone())
+pub async fn set_only_new_cmd(app: AppHandle, id: i64, enabled: bool) -> Result<(), String> {
+    with_gui_operations_lock(move || {
+        set_only_new(id, enabled)?;
+        app.state::<AppState>()
+            .watcher
+            .lock()
+            .unwrap()
+            .refresh(app.clone())
+    })
+    .await
 }
 
 #[tauri::command]
@@ -194,21 +210,18 @@ pub fn get_rules_cmd() -> Result<Vec<Rule>, String> {
 }
 
 #[tauri::command]
-pub fn add_rule_cmd(rule: Rule) -> Result<i64, String> {
-    let _guard = crate::operations::OPERATION_LOCK.lock().unwrap();
-    add_rule(&rule).map_err(|e| e.to_string())
+pub async fn add_rule_cmd(rule: Rule) -> Result<i64, String> {
+    with_gui_operations_lock(move || add_rule(&rule).map_err(|e| e.to_string())).await
 }
 
 #[tauri::command]
-pub fn update_rule_cmd(rule: Rule) -> Result<(), String> {
-    let _guard = crate::operations::OPERATION_LOCK.lock().unwrap();
-    update_rule(&rule).map_err(|e| e.to_string())
+pub async fn update_rule_cmd(rule: Rule) -> Result<(), String> {
+    with_gui_operations_lock(move || update_rule(&rule).map_err(|e| e.to_string())).await
 }
 
 #[tauri::command]
-pub fn delete_rule_cmd(id: i64) -> Result<(), String> {
-    let _guard = crate::operations::OPERATION_LOCK.lock().unwrap();
-    delete_rule(id).map_err(|e| e.to_string())
+pub async fn delete_rule_cmd(id: i64) -> Result<(), String> {
+    with_gui_operations_lock(move || delete_rule(id).map_err(|e| e.to_string())).await
 }
 
 #[tauri::command]
@@ -217,10 +230,20 @@ pub fn get_folders_cmd() -> Result<Vec<WatchedFolder>, String> {
 }
 
 #[tauri::command]
-pub fn add_folder_cmd(app: tauri::AppHandle, path: String, mode: String) -> Result<i64, String> {
+pub async fn add_folder_cmd(
+    app: AppHandle,
+    path: String,
+    mode: String,
+    only_new: Option<bool>,
+) -> Result<i64, String> {
     if !is_valid_folder_mode(&mode) {
         return Err("Invalid folder mode".into());
     }
+    with_gui_operations_lock(move || add_folder_locked(app, path, &mode, only_new.unwrap_or(false)))
+        .await
+}
+
+fn add_folder_locked(app: AppHandle, path: String, mode: &str, only_new: bool) -> Result<i64, String> {
     let path = std::fs::canonicalize(&path).map_err(|e| e.to_string())?;
     if !path.is_dir() {
         return Err("Select an existing folder".into());
@@ -238,7 +261,12 @@ pub fn add_folder_cmd(app: tauri::AppHandle, path: String, mode: String) -> Resu
     } else {
         path.strip_prefix("\\\\?\\").unwrap_or(&path).to_string()
     };
-    let id = add_watched_folder(&path, &mode).map_err(|e| e.to_string())?;
+    let initial_mode = if only_new { FOLDER_MODE_PAUSED } else { mode };
+    let id = add_watched_folder(&path, initial_mode).map_err(|e| e.to_string())?;
+    if only_new {
+        set_only_new(id, true)?;
+        update_folder_mode(id, mode).map_err(|e| e.to_string())?;
+    }
     if let Some(state) = app.try_state::<crate::AppState>() {
         let mut watcher = state.watcher.lock().unwrap();
         let _ = watcher.refresh(app.clone());
@@ -247,23 +275,27 @@ pub fn add_folder_cmd(app: tauri::AppHandle, path: String, mode: String) -> Resu
 }
 
 #[tauri::command]
-pub fn remove_folder_cmd(app: tauri::AppHandle, id: i64) -> Result<(), String> {
-    let _guard = crate::operations::OPERATION_LOCK.lock().unwrap();
-    remove_watched_folder(id).map_err(|e| e.to_string())?;
-    if let Some(state) = app.try_state::<crate::AppState>() {
-        let mut watcher = state.watcher.lock().unwrap();
-        let _ = watcher.refresh(app.clone());
-    }
-    Ok(())
+pub async fn remove_folder_cmd(app: AppHandle, id: i64) -> Result<(), String> {
+    with_gui_operations_lock(move || {
+        remove_watched_folder(id).map_err(|e| e.to_string())?;
+        if let Some(state) = app.try_state::<crate::AppState>() {
+            let mut watcher = state.watcher.lock().unwrap();
+            let _ = watcher.refresh(app.clone());
+        }
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn update_folder_mode_cmd(app: tauri::AppHandle, id: i64, mode: String) -> Result<(), String> {
-    let _guard = crate::operations::OPERATION_LOCK.lock().unwrap();
+pub async fn update_folder_mode_cmd(app: AppHandle, id: i64, mode: String) -> Result<(), String> {
     if !is_valid_folder_mode(&mode) {
         return Err(format!("Invalid folder mode: {}", mode));
     }
+    with_gui_operations_lock(move || update_folder_mode_and_watcher(app, id, mode)).await
+}
 
+fn update_folder_mode_and_watcher(app: AppHandle, id: i64, mode: String) -> Result<(), String> {
     let old_mode = get_watched_folders()
         .ok()
         .and_then(|folders| folders.into_iter().find(|f| f.id == Some(id)))
@@ -304,38 +336,43 @@ pub fn get_stats_cmd() -> Result<Vec<(String, i64)>, String> {
 }
 
 #[tauri::command]
-pub fn undo_action_cmd(id: i64, state: tauri::State<AppState>) -> Result<bool, String> {
-    let _guard = crate::operations::OPERATION_LOCK.lock().unwrap();
-    let source: String = get_db()
-        .lock()
-        .unwrap()
-        .query_row(
-            "SELECT source_path FROM action_logs WHERE id=?1",
-            [id],
-            |r| r.get(0),
-        )
-        .map_err(|e| e.to_string())?;
-    state
-        .ignored_files
-        .lock()
-        .unwrap()
-        .insert(source, Instant::now());
-    crate::operations::undo_one(id)
+pub async fn undo_action_cmd(id: i64, app: AppHandle) -> Result<bool, String> {
+    with_gui_operations_lock(move || {
+        let source: String = get_db()
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT source_path FROM action_logs WHERE id=?1",
+                [id],
+                |r| r.get(0),
+            )
+            .map_err(|e| e.to_string())?;
+        app.state::<AppState>()
+            .ignored_files
+            .lock()
+            .unwrap()
+            .insert(source, Instant::now());
+        crate::operations::undo_one(id)
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn undo_all_cmd(state: tauri::State<AppState>) -> Result<i32, String> {
-    let ids = get_recent_logs(-1)
-        .map_err(|e| e.to_string())?
-        .into_iter()
-        .filter(|l| !l.undone && ["move", "rename"].contains(&l.action.as_str()))
-        .filter_map(|l| l.id)
-        .collect();
-    let results = undo_selected_cmd(ids, state)?;
-    if results.iter().any(|r| !r.success) {
-        return Err(serde_json::to_string(&results).unwrap());
-    }
-    Ok(results.len() as i32)
+pub async fn undo_all_cmd(app: AppHandle) -> Result<i32, String> {
+    with_gui_operations_lock(move || {
+        let ids = get_recent_logs(-1)
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .filter(|l| !l.undone && ["move", "rename"].contains(&l.action.as_str()))
+            .filter_map(|l| l.id)
+            .collect();
+        let results = undo_selected(ids, &app.state::<AppState>());
+        if results.iter().any(|r| !r.success) {
+            return Err(serde_json::to_string(&results).unwrap());
+        }
+        Ok(results.len() as i32)
+    })
+    .await
 }
 
 /// Return the current app version and release date.
@@ -362,23 +399,30 @@ pub fn clear_logs_cmd() -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn scan_folder_cmd(path: String) -> Result<Vec<(String, String, String)>, String> {
-    let folders = get_watched_folders().map_err(|e| e.to_string())?;
-    if folders
-        .iter()
-        .find(|f| f.path == path)
-        .map(|f| is_folder_paused_mode(&f.mode))
-        .unwrap_or(false)
-    {
-        return Ok(vec![]);
-    }
-    manual_scan_folder(&path)
+pub async fn scan_folder_cmd(path: String) -> Result<Vec<(String, String, String)>, String> {
+    with_gui_operations_lock(move || {
+        let folders = get_watched_folders().map_err(|e| e.to_string())?;
+        if folders
+            .iter()
+            .find(|f| f.path == path)
+            .map(|f| is_folder_paused_mode(&f.mode))
+            .unwrap_or(false)
+        {
+            return Ok(vec![]);
+        }
+        scan_folder_locked(&path, &crate::operations::new_run_id(), "manual")
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn scan_selected_files_cmd(
+pub async fn scan_selected_files_cmd(
     paths: Vec<String>,
 ) -> Result<Vec<(String, String, String)>, String> {
+    with_gui_operations_lock(move || scan_selected_files_locked(paths)).await
+}
+
+fn scan_selected_files_locked(paths: Vec<String>) -> Result<Vec<(String, String, String)>, String> {
     let manual_folders: Vec<String> = get_watched_folders()
         .map_err(|e| e.to_string())?
         .into_iter()
@@ -397,7 +441,7 @@ pub fn scan_selected_files_cmd(
             continue;
         }
 
-        if let Some((rule, destination)) = process_file(&path, true)? {
+        if let Some((rule, destination)) = process_file_locked(&path, true)? {
             let file_name = path
                 .file_name()
                 .unwrap_or_default()
@@ -419,21 +463,20 @@ pub struct ArchiveImportSummary {
 }
 
 #[tauri::command]
-pub fn import_archive_cmd(path: String) -> Result<ArchiveImportSummary, String> {
-    let extraction = crate::archive::extract_archive(Path::new(&path))?;
-    let staging_path = extraction.staging_dir.to_string_lossy().to_string();
-    let results = crate::rules::scan_folder_in_run(
-        &staging_path,
-        &crate::operations::new_run_id(),
-        "archive",
-    )?;
+pub async fn import_archive_cmd(path: String) -> Result<ArchiveImportSummary, String> {
+    with_gui_operations_lock(move || {
+        let extraction = crate::archive::extract_archive(Path::new(&path))?;
+        let staging_path = extraction.staging_dir.to_string_lossy().to_string();
+        let results = scan_folder_locked(&staging_path, &crate::operations::new_run_id(), "archive")?;
 
-    Ok(ArchiveImportSummary {
-        extracted_count: extraction.extracted_files,
-        sorted_count: results.len(),
-        staging_path,
-        results,
+        Ok(ArchiveImportSummary {
+            extracted_count: extraction.extracted_files,
+            sorted_count: results.len(),
+            staging_path,
+            results,
+        })
     })
+    .await
 }
 
 #[tauri::command]
@@ -608,9 +651,13 @@ pub fn export_rules_cmd(path: String) -> Result<(), String> {
 /// If `replace` is true, all existing rules are removed before inserting.
 /// Each imported rule is inserted with `id` set to None to avoid collisions.
 #[tauri::command]
-pub fn import_rules_cmd(path: String, replace: bool) -> Result<usize, String> {
-    let data = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
-    let rules: Vec<Rule> = serde_json::from_str(&data).map_err(|e| e.to_string())?;
-    let _guard = crate::operations::OPERATION_LOCK.lock().unwrap();
-    import_rules(&rules, replace)
+pub async fn import_rules_cmd(path: String, replace: bool) -> Result<usize, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let data = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+        let rules: Vec<Rule> = serde_json::from_str(&data).map_err(|e| e.to_string())?;
+        let _guard = crate::operations::lock_operations_for_gui()?;
+        import_rules(&rules, replace)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }

@@ -2307,6 +2307,7 @@ dependencies = [
  "tempfile",
  "thiserror 1.0.69",
  "trash",
+ "windows 0.56.0",
  "windows-sys 0.60.2",
  "zip 0.6.6",
 ]

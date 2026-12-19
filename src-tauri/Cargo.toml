@@ -41,6 +41,7 @@ tauri-plugin-process = "2"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 tauri-winrt-notification = "0.7.2"
+windows = { version = "0.56", features = ["Win32_System_Com", "Win32_UI_Shell"] }
 windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_System_Console"] }
 
 [dev-dependencies]

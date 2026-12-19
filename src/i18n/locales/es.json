@@ -248,6 +248,7 @@
       "template": "Usa una plantilla con variables compatibles, sin separadores de ruta, caracteres no válidos ni nombres reservados."
     },
     "errors": {
+      "operations.busy": "Mouzi está ocupado. Vuelve a intentarlo en unos instantes.",
       "preview.unchanged": "Ya está en el destino solicitado.",
       "preview.locked": "El archivo está bloqueado. Cierra la aplicación que lo usa y actualiza la vista previa.",
       "preview.expired": "La vista previa ha caducado o ya se ha aplicado. Actualízala.",
