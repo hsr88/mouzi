@@ -22,21 +22,19 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 }
 
 $sessionId = [System.Diagnostics.Process]::GetCurrentProcess().SessionId
-
-function Get-SessionExplorer {
-    Get-Process -Name explorer -ErrorAction SilentlyContinue |
-        Where-Object { $_.SessionId -eq $sessionId }
-}
+. (Join-Path $PSScriptRoot 'explorer-shell.ps1')
+$shellToken = $null
 
 try {
-    $explorer = Get-SessionExplorer
+    $explorer = Get-SessionExplorer -SessionId $sessionId
     if ($explorer) {
+        $shellToken = [Mouzi.ExplorerDevelopment.ExplorerShellToken]::Capture($sessionId)
         Write-Host 'Stopping Explorer so the previous COM DLL is released...'
         $explorer | Stop-Process -Force
         $explorer | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue
     }
 
-    if (Get-SessionExplorer) {
+    if (Get-SessionExplorer -SessionId $sessionId) {
         throw 'Explorer is still running in the current session. Cannot safely continue.'
     }
 
@@ -63,13 +61,5 @@ try {
     Write-Host 'Build and registration completed.'
 }
 finally {
-    if (-not (Get-SessionExplorer)) {
-        Write-Host 'Starting Explorer...'
-        try {
-            Start-Process -FilePath (Join-Path $env:WINDIR 'explorer.exe')
-        }
-        catch {
-            Write-Warning "Could not restart Explorer: $($_.Exception.Message)"
-        }
-    }
+    Restart-SessionExplorer -ShellToken $shellToken -SessionId $sessionId
 }

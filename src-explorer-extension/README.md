@@ -60,6 +60,10 @@ x64 COM host, registers the COM class and current-user menu entry, then starts
 Explorer again.
 It also restarts Explorer if the build or registration fails.
 
+Both development scripts retain the desktop shell's unelevated access token
+before stopping Explorer and use that token for the restart. A failed token
+capture aborts before stopping the existing shell.
+
 Start the intended compatible Mouzi build in the current Windows session
 before using the context menu. The extension resolves the running executable's
 path at runtime.
