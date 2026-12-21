@@ -248,6 +248,7 @@ public sealed class ContextMenuHandler : IShellExtInit, IContextMenu
     {
         string? fileListPath = null;
         ProgressWindow? progress = null;
+        string? errorMessage = null;
         try
         {
             if (selectedPaths.Count == 0 || !MouziProcessResolver.IsUniqueRunningExecutable(mouziExecutable))
@@ -289,33 +290,20 @@ public sealed class ContextMenuHandler : IShellExtInit, IContextMenu
             _ = await stdoutTask.ConfigureAwait(false);
             var stderr = await stderrTask.ConfigureAwait(false);
 
-            await progress.CloseAsync().ConfigureAwait(false);
-            progress = null;
-
             if (process.ExitCode != 0)
             {
                 var failedFiles = CountFailedFiles(stderr);
-                var message = failedFiles > 0
+                errorMessage = failedFiles > 0
                     ? strings.GetLocalizedText("filesFailed", ruleName, failedFiles, selectedPaths.Count)
                     : WithDetails(strings.GetLocalizedText("ruleFailed", ruleName), stderr);
-                ShowError(message);
             }
         }
         catch (Exception error)
         {
-            if (progress is not null)
-            {
-                await progress.CloseAsync().ConfigureAwait(false);
-                progress = null;
-            }
-            ShowError(WithDetails(strings.GetLocalizedText("ruleFailed", ruleName), error.Message));
+            errorMessage = WithDetails(strings.GetLocalizedText("ruleFailed", ruleName), error.Message);
         }
         finally
         {
-            if (progress is not null)
-            {
-                await progress.CloseAsync().ConfigureAwait(false);
-            }
             if (fileListPath is not null)
             {
                 try
@@ -327,6 +315,23 @@ public sealed class ContextMenuHandler : IShellExtInit, IContextMenu
                     // Best effort cleanup for the temporary selection list.
                 }
             }
+
+            if (progress is not null)
+            {
+                try
+                {
+                    await progress.CloseAsync().ConfigureAwait(false);
+                }
+                catch (Exception error)
+                {
+                    errorMessage ??= WithDetails(strings.GetLocalizedText("ruleFailed", ruleName), error.Message);
+                }
+            }
+        }
+
+        if (errorMessage is not null)
+        {
+            ShowError(errorMessage);
         }
     }
 
