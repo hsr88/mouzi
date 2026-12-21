@@ -3,7 +3,8 @@ $ErrorActionPreference = 'Stop'
 
 $classId = '{e49e4d44-6f7a-4c62-9aa4-91ad154f4156}'
 $comHost = Join-Path $PSScriptRoot 'bin\Debug\net10.0-windows\win-x64\Mouzi.ExplorerExtension.comhost.dll'
-$registryKey = 'HKCU\Software\Classes\*\shellex\ContextMenuHandlers\Mouzi'
+$registrySubkey = 'Software\Classes\*\shellex\ContextMenuHandlers\Mouzi'
+$registryKey = "HKCU\$registrySubkey"
 $regsvr32 = Join-Path $env:WINDIR 'System32\regsvr32.exe'
 $reg = Join-Path $env:WINDIR 'System32\reg.exe'
 
@@ -40,8 +41,12 @@ try {
 
     Write-Host 'Removing the current-user Explorer menu entry...'
     & $reg delete $registryKey /f 2>$null
-    if ($LASTEXITCODE -eq 0) {
+    $deleteExitCode = $LASTEXITCODE
+    if ($deleteExitCode -eq 0) {
         Write-Host 'Menu entry removed.'
+    }
+    elseif (Test-Path -LiteralPath "Registry::HKEY_CURRENT_USER\$registrySubkey" -ErrorAction Stop) {
+        throw "Could not remove the Explorer menu entry (reg delete exit code $deleteExitCode)."
     }
     else {
         Write-Host 'Menu entry was not registered.'
