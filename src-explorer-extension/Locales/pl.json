@@ -1,0 +1,8 @@
+{
+  "applyRuleMenu": "Zastosuj regułę Mouzi",
+  "noActiveRules": "Brak aktywnych reguł",
+  "applyingRule": "Stosowanie reguły „{0}” do zaznaczenia ({1})…",
+  "filesFailed": "Reguła „{0}” nie zadziałała ({1} z {2} zaznaczonych plików).",
+  "ruleFailed": "Nie udało się zastosować reguły „{0}” w Mouzi.",
+  "couldNotStart": "Nie udało się uruchomić Mouzi."
+}

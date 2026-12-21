@@ -283,6 +283,12 @@ arguments. For listing rules, use `--list-rules --json`. On Windows, use `mouzi.
 of `mouzi` if the executable is not on your path; in PowerShell, prefix a local
 executable with `.\`.
 
+### Windows Explorer context menu
+
+The optional [Explorer extension](src-explorer-extension/README.md) provides an
+**Apply Mouzi rule** submenu for selected files. Its README covers the .NET
+requirements and development registration on Windows with Mouzi 0.3.0 or later.
+
 ---
 
 ## 🆕 Mouzi 0.3.0

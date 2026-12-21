@@ -1,0 +1,75 @@
+# Mouzi Explorer COM extension
+
+This is a minimal 64-bit COM context-menu handler for Windows Explorer. It adds
+an **Apply Mouzi rule** submenu to the classic file context menu and populates
+it with enabled rule names returned by the adjacent
+`mouzi.exe --list-rules --json`. The submenu is added only while a `mouzi.exe` process is running,
+including an installed copy at another path. Selecting a rule passes the selected files to the adjacent
+executable as a temporary UTF-8 JSON file through
+`--force-rule <name> --files-from <file>`. The list is removed when processing exits. Explorer does
+show an indeterminate progress window during processing. On a per-file failure
+it displays the number of failed files; successful processing closes the
+progress window without a completion message. Mouzi's stderr output and
+nonzero exit code supply that result.
+
+The handler implements the Shell `IShellExtInit` and `IContextMenu` interfaces
+and is hosted by the .NET COM host generated during build. On Windows 11, the
+classic handler may appear under **Show more options**.
+
+## Requirements
+
+- 64-bit Windows 10 or 11.
+- .NET 10 SDK (x64) for building and .NET 10 Desktop Runtime (x64) for running
+  the registered COM extension.
+- A standalone Mouzi 0.3.0 or later build, which includes `--list-rules --json`
+  and `--force-rule --files-from`. Run Mouzi once to initialize or migrate the
+  profile before applying rules from Explorer.
+
+The extension checks the version of the adjacent executable and the running
+Mouzi process before it adds the submenu.
+
+The regular Mouzi installers do not install this extension yet. The scripts
+below register and unregister it for development.
+
+## Language
+
+When Explorer builds the submenu, the extension reads `settings.language` from
+Mouzi's profile database in read-only mode. It uses the profile of the adjacent
+`mouzi.exe`, including the separate profile for beta builds. Menu labels,
+progress messages and errors use the extension's embedded `Locales/*.json`
+files. English is used if the profile or its selected language is unavailable.
+Rule names are displayed as saved in Mouzi.
+
+## Build
+
+Run the development script from an elevated 64-bit PowerShell session:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+# Build Mouzi first, or pass -MouziPath with another executable location.
+.\rebuild-dev.ps1
+```
+
+The script stops Explorer to release the previous in-process DLL, builds the
+x64 COM host, copies `mouzi.exe` beside the extension, registers the COM class
+and current-user menu entry, then starts Explorer again. By default it copies
+`src-tauri\target\debug\mouzi.exe`; use `-MouziPath` to select another build.
+It also restarts Explorer if the build or registration fails.
+
+To remove the development registration, run this from an elevated 64-bit
+PowerShell session:
+
+```powershell
+.\deregister-dev.ps1
+```
+
+This removes the current-user menu entry, unregisters the generated COM host,
+and restarts Explorer. The COM host must still exist in the build output for
+`regsvr32 /u` to remove its COM registration.
+
+If rule lookup fails or no enabled rules exist, the submenu displays a disabled
+**No active rules available** item in the selected language. Rule lookup
+has a three-second timeout. To debug managed code, launch the Explorer context
+menu and attach Visual Studio to the 64-bit `explorer.exe` process. Shell
+extensions run inside Explorer, so keep this placeholder isolated to a
+development account or VM while iterating.

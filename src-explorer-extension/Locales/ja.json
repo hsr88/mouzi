@@ -1,0 +1,8 @@
+{
+  "applyRuleMenu": "Mouzi のルールを適用",
+  "noActiveRules": "有効なルールがありません",
+  "applyingRule": "選択した {1} 件にルール「{0}」を適用しています…",
+  "filesFailed": "ルール「{0}」の適用に失敗しました（選択した {2} 件のうち {1} 件）。",
+  "ruleFailed": "Mouzi はルール「{0}」を適用できませんでした。",
+  "couldNotStart": "Mouzi を起動できませんでした。"
+}

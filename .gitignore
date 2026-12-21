@@ -8,6 +8,10 @@ artifacts/
 # Tauri Rust target
 src-tauri/target/
 
+# Explorer extension build outputs
+src-explorer-extension/bin/
+src-explorer-extension/obj/
+
 # Logs
 *.log
 npm-debug.log*
