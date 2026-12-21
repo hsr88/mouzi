@@ -25,13 +25,6 @@ $sessionId = [System.Diagnostics.Process]::GetCurrentProcess().SessionId
 $shellToken = $null
 
 try {
-    $explorer = Get-SessionExplorer -SessionId $sessionId
-    if ($explorer) {
-        $shellToken = [Mouzi.ExplorerDevelopment.ExplorerShellToken]::Capture($sessionId)
-        Write-Host 'Stopping Explorer so the extension can be unloaded...'
-        Stop-ExplorerProcesses -Processes $explorer -SessionId $sessionId
-    }
-
     Write-Host 'Removing the current-user Explorer menu entry...'
     & $reg delete $registryKey /f 2>$null
     $deleteExitCode = $LASTEXITCODE
@@ -55,6 +48,14 @@ try {
     }
     else {
         Write-Warning "COM host not found at '$comHost'; removed the menu entry, but could not unregister the COM class."
+    }
+
+    # Restart only after removing the registrations so the new shell cannot reload the handler.
+    $explorer = Get-SessionExplorer -SessionId $sessionId
+    if ($explorer) {
+        $shellToken = [Mouzi.ExplorerDevelopment.ExplorerShellToken]::Capture($sessionId)
+        Write-Host 'Stopping Explorer so the extension can be unloaded...'
+        Stop-ExplorerProcesses -Processes $explorer -SessionId $sessionId
     }
 }
 finally {
