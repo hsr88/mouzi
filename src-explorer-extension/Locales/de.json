@@ -1,5 +1,5 @@
 {
-  "applyRuleMenu": "Mit Mouzi Regel verarbeiten",
+  "applyRuleMenu": "Mouzi-Regel anwenden",
   "noActiveRules": "Keine aktiven Regeln verfügbar",
   "applyingRule": "Regel „{0}“ wird angewendet ({1} ausgewählt) …",
   "filesFailed": "Regel „{0}“ ist fehlgeschlagen ({1} von {2} ausgewählten Dateien).",
