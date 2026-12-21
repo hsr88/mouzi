@@ -49,14 +49,12 @@ Run the development script from an elevated 64-bit PowerShell session:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
-# Build Mouzi first, or pass -MouziPath with another executable location.
 .\rebuild-dev.ps1
 ```
 
 The script stops Explorer to release the previous in-process DLL, builds the
-x64 COM host, copies `mouzi.exe` beside the extension, registers the COM class
-and current-user menu entry, then starts Explorer again. By default it copies
-`src-tauri\target\debug\mouzi.exe`; use `-MouziPath` to select another build.
+x64 COM host, registers the COM class and current-user menu entry, then starts
+Explorer again.
 It also restarts Explorer if the build or registration fails.
 
 Start the intended compatible Mouzi build in the current Windows session

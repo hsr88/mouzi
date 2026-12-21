@@ -1,8 +1,4 @@
-# Builds and registers the x64 Explorer extension and its current-user menu entry, copies the mouzi executable to the extension folder, and restarts Explorer so it loads the new extension.
-# Restarts Explorer afterward so it loads the new extension.
-param(
-    [string]$MouziPath = (Join-Path $PSScriptRoot '..\src-tauri\target\debug\mouzi.exe')
-)
+# Builds and registers the x64 Explorer extension and its current-user menu entry, then restarts Explorer so it loads the new extension.
 
 $ErrorActionPreference = 'Stop'
 
@@ -12,7 +8,6 @@ $comHost = Join-Path $PSScriptRoot 'bin\Debug\net10.0-windows\win-x64\Mouzi.Expl
 $registryKey = 'HKCU\Software\Classes\*\shellex\ContextMenuHandlers\Mouzi'
 $regsvr32 = Join-Path $env:WINDIR 'System32\regsvr32.exe'
 $reg = Join-Path $env:WINDIR 'System32\reg.exe'
-$mouziExecutable = [IO.Path]::GetFullPath($MouziPath)
 
 if ($env:OS -ne 'Windows_NT') {
     throw 'This script is for Windows only.'
@@ -24,9 +19,6 @@ $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = [Security.Principal.WindowsPrincipal]::new($identity)
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw 'Run this script from an elevated PowerShell session to register the COM host.'
-}
-if (-not (Test-Path -LiteralPath $mouziExecutable)) {
-    throw "Mouzi executable not found at '$mouziExecutable'. Build Mouzi first or pass -MouziPath."
 }
 
 $sessionId = [System.Diagnostics.Process]::GetCurrentProcess().SessionId
@@ -56,7 +48,6 @@ try {
     if (-not (Test-Path -LiteralPath $comHost)) {
         throw "The COM host was not produced at '$comHost'."
     }
-    Copy-Item -LiteralPath $mouziExecutable -Destination (Join-Path (Split-Path $comHost -Parent) 'mouzi.exe') -Force
 
     Write-Host 'Registering the COM host...'
     & $regsvr32 /s $comHost
