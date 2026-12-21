@@ -1,6 +1,4 @@
-using System.ComponentModel;
 using System.Diagnostics;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Text;
@@ -28,7 +26,6 @@ public sealed class ContextMenuHandler : IShellExtInit, IContextMenu
     private const int RuleListTimeoutMilliseconds = 3000;
     private const uint MessageBoxError = 0x00000010;
     private const uint MessageBoxSetForeground = 0x00010000;
-    private static readonly Version MinimumMouziVersion = new(0, 3, 0);
 
     // Set a locale such as "de", "fr", or "ja" to test the Explorer strings.
     // Leave this at null to use Mouzi's saved language.
@@ -73,10 +70,10 @@ public sealed class ContextMenuHandler : IShellExtInit, IContextMenu
             return E_INVALIDARG;
         }
 
-        _mouziExecutable = GetMouziExecutablePath();
-        if (_mouziExecutable is null
-            || _selectedPaths.Count == 0
-            || !IsMouziRunning(_mouziExecutable))
+        _mouziExecutable = _selectedPaths.Count == 0
+            ? null
+            : MouziProcessResolver.FindUniqueRunningExecutable();
+        if (_mouziExecutable is null)
         {
             _commandCount = 0;
             _menuRuleNames = [];
@@ -84,7 +81,7 @@ public sealed class ContextMenuHandler : IShellExtInit, IContextMenu
         }
 
         var ruleNames = LoadEnabledRuleNames(_mouziExecutable);
-        if (!IsMouziRunning(_mouziExecutable))
+        if (!MouziProcessResolver.IsUniqueRunningExecutable(_mouziExecutable))
         {
             _commandCount = 0;
             _menuRuleNames = [];
@@ -171,7 +168,8 @@ public sealed class ContextMenuHandler : IShellExtInit, IContextMenu
         var ruleName = _menuRuleNames[(int)commandIndex];
         var selectedPaths = _selectedPaths.ToArray();
         var mouziExecutable = _mouziExecutable;
-        if (mouziExecutable is null || _menuStrings is not { } strings || !IsMouziRunning(mouziExecutable))
+        if (mouziExecutable is null || _menuStrings is not { } strings
+            || !MouziProcessResolver.IsUniqueRunningExecutable(mouziExecutable))
         {
             return S_OK;
         }
@@ -252,7 +250,7 @@ public sealed class ContextMenuHandler : IShellExtInit, IContextMenu
         ProgressWindow? progress = null;
         try
         {
-            if (selectedPaths.Count == 0 || !IsMouziRunning(mouziExecutable))
+            if (selectedPaths.Count == 0 || !MouziProcessResolver.IsUniqueRunningExecutable(mouziExecutable))
             {
                 return;
             }
@@ -344,62 +342,6 @@ public sealed class ContextMenuHandler : IShellExtInit, IContextMenu
         message,
         "Mouzi",
         MessageBoxError | MessageBoxSetForeground);
-
-    private static string? GetMouziExecutablePath()
-    {
-        var extensionDirectory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-        if (string.IsNullOrEmpty(extensionDirectory))
-        {
-            return null;
-        }
-
-        var mouziExecutable = Path.Combine(extensionDirectory, "mouzi.exe");
-        try
-        {
-            return File.Exists(mouziExecutable) && SupportsRuleCommands(FileVersionInfo.GetVersionInfo(mouziExecutable))
-                ? mouziExecutable
-                : null;
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception)
-        {
-            return null;
-        }
-    }
-
-    private static bool IsMouziRunning(string mouziExecutable)
-    {
-        var processName = Path.GetFileNameWithoutExtension(mouziExecutable);
-        var processes = Process.GetProcessesByName(processName);
-        try
-        {
-            // The running app may be installed in a different directory than the adjacent CLI copy.
-            foreach (var process in processes)
-            {
-                try
-                {
-                    if (process.MainModule?.FileVersionInfo is { } version && SupportsRuleCommands(version))
-                    {
-                        return true;
-                    }
-                }
-                catch (Exception error) when (error is InvalidOperationException or Win32Exception)
-                {
-                    // The process may have exited or may be inaccessible.
-                }
-            }
-            return false;
-        }
-        finally
-        {
-            foreach (var process in processes)
-            {
-                process.Dispose();
-            }
-        }
-    }
-
-    private static bool SupportsRuleCommands(FileVersionInfo version) =>
-        new Version(version.ProductMajorPart, version.ProductMinorPart, version.ProductBuildPart) >= MinimumMouziVersion;
 
     private static IReadOnlyList<string> LoadEnabledRuleNames(string mouziExecutable)
     {

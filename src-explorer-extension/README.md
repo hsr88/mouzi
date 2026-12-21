@@ -2,10 +2,9 @@
 
 This is a minimal 64-bit COM context-menu handler for Windows Explorer. It adds
 an **Apply Mouzi rule** submenu to the classic file context menu and populates
-it with enabled rule names returned by the adjacent
-`mouzi.exe --list-rules --json`. The submenu is added only while a `mouzi.exe` process is running,
-including an installed copy at another path. Selecting a rule passes the selected files to the adjacent
-executable as a temporary UTF-8 JSON file through
+it with enabled rule names returned by the running
+`mouzi.exe --list-rules --json`. Selecting a rule passes the selected files to
+that same executable as a temporary UTF-8 JSON file through
 `--force-rule <name> --files-from <file>`. The list is removed when processing exits. Explorer does
 show an indeterminate progress window during processing. On a per-file failure
 it displays the number of failed files; successful processing closes the
@@ -25,8 +24,12 @@ classic handler may appear under **Show more options**.
   and `--force-rule --files-from`. Run Mouzi once to initialize or migrate the
   profile before applying rules from Explorer.
 
-The extension checks the version of the adjacent executable and the running
-Mouzi process before it adds the submenu.
+The extension considers compatible `mouzi.exe` processes in Explorer's Windows
+session. Multiple processes from the same executable path count as one
+installation. The submenu is available only when exactly one compatible path
+can be resolved. If both stable and beta installations are running in the same
+session, close one before using the submenu. The extension rechecks the path
+before applying a rule.
 
 The regular Mouzi installers do not install this extension yet. The scripts
 below register and unregister it for development.
@@ -34,7 +37,7 @@ below register and unregister it for development.
 ## Language
 
 When Explorer builds the submenu, the extension reads `settings.language` from
-Mouzi's profile database in read-only mode. It uses the profile of the adjacent
+Mouzi's profile database in read-only mode. It uses the profile of the running
 `mouzi.exe`, including the separate profile for beta builds. Menu labels,
 progress messages and errors use the extension's embedded `Locales/*.json`
 files. English is used if the profile or its selected language is unavailable.
@@ -55,6 +58,10 @@ x64 COM host, copies `mouzi.exe` beside the extension, registers the COM class
 and current-user menu entry, then starts Explorer again. By default it copies
 `src-tauri\target\debug\mouzi.exe`; use `-MouziPath` to select another build.
 It also restarts Explorer if the build or registration fails.
+
+Start the intended compatible Mouzi build in the current Windows session
+before using the context menu. The extension resolves the running executable's
+path at runtime.
 
 To remove the development registration, run this from an elevated 64-bit
 PowerShell session:
