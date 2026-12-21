@@ -44,6 +44,10 @@ try {
         $explorer | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue
     }
 
+    if (Get-SessionExplorer) {
+        throw 'Explorer is still running in the current session. Cannot safely continue.'
+    }
+
     Write-Host 'Building the x64 Explorer extension...'
     & dotnet build $project --configuration Debug
     if ($LASTEXITCODE -ne 0) {

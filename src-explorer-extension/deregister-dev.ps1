@@ -34,6 +34,10 @@ try {
         $explorer | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue
     }
 
+    if (Get-SessionExplorer) {
+        throw 'Explorer is still running in the current session. Cannot safely continue.'
+    }
+
     Write-Host 'Removing the current-user Explorer menu entry...'
     & $reg delete $registryKey /f 2>$null
     if ($LASTEXITCODE -eq 0) {
