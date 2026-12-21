@@ -58,7 +58,6 @@ internal sealed class ProgressWindow
         try
         {
             Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
 
             var form = new Form
             {
@@ -77,6 +76,7 @@ internal sealed class ProgressWindow
             form.Controls.Add(new Label
             {
                 AutoEllipsis = true,
+                UseCompatibleTextRendering = false,
                 Location = new Point(18, 17),
                 Size = new Size(444, 28),
                 Text = message,
