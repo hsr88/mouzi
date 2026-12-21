@@ -19,8 +19,15 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
     throw 'Run this script from an elevated PowerShell session to unregister the COM host.'
 }
 
+$sessionId = [System.Diagnostics.Process]::GetCurrentProcess().SessionId
+
+function Get-SessionExplorer {
+    Get-Process -Name explorer -ErrorAction SilentlyContinue |
+        Where-Object { $_.SessionId -eq $sessionId }
+}
+
 try {
-    $explorer = Get-Process -Name explorer -ErrorAction SilentlyContinue
+    $explorer = Get-SessionExplorer
     if ($explorer) {
         Write-Host 'Stopping Explorer so the extension can be unloaded...'
         $explorer | Stop-Process -Force
@@ -49,7 +56,7 @@ try {
     }
 }
 finally {
-    if (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) {
+    if (-not (Get-SessionExplorer)) {
         Write-Host 'Starting Explorer...'
         try {
             Start-Process -FilePath (Join-Path $env:WINDIR 'explorer.exe')
