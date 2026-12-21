@@ -29,12 +29,7 @@ try {
     if ($explorer) {
         $shellToken = [Mouzi.ExplorerDevelopment.ExplorerShellToken]::Capture($sessionId)
         Write-Host 'Stopping Explorer so the extension can be unloaded...'
-        $explorer | Stop-Process -Force
-        $explorer | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue
-    }
-
-    if (Get-SessionExplorer -SessionId $sessionId) {
-        throw 'Explorer is still running in the current session. Cannot safely continue.'
+        Stop-ExplorerProcesses -Processes $explorer -SessionId $sessionId
     }
 
     Write-Host 'Removing the current-user Explorer menu entry...'

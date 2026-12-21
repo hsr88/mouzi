@@ -63,6 +63,9 @@ It also restarts Explorer if the build or registration fails.
 Both development scripts retain the desktop shell's unelevated access token
 before stopping Explorer and use that token for the restart. A failed token
 capture aborts before stopping the existing shell.
+They verify that the original Explorer processes have exited. If Windows
+restarts Explorer automatically, the rebuild checks that its output files are
+available before compiling the extension.
 
 Start the intended compatible Mouzi build in the current Windows session
 before using the context menu. The extension resolves the running executable's

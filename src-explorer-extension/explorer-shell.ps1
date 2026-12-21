@@ -176,6 +176,44 @@ function Get-SessionExplorer {
         Where-Object { $_.SessionId -eq $SessionId }
 }
 
+function Stop-ExplorerProcesses {
+    param(
+        [System.Diagnostics.Process[]]$Processes,
+        [int]$SessionId
+    )
+
+    $Processes | Stop-Process -Force
+    $Processes | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue
+
+    $remaining = @($Processes | Where-Object { -not $_.HasExited })
+    if ($remaining.Count -gt 0) {
+        throw "Explorer processes still running after the timeout (PID: $($remaining.Id -join ', ')). Cannot safely continue."
+    }
+
+    if (Get-SessionExplorer -SessionId $SessionId) {
+        Write-Host 'Windows has automatically restarted Explorer.'
+    }
+}
+
+function Assert-ExtensionOutputUnlocked {
+    param([string]$ComHost)
+
+    $outputDirectory = Split-Path $ComHost -Parent
+    if (-not (Test-Path -LiteralPath $outputDirectory -PathType Container)) {
+        return
+    }
+
+    foreach ($file in (Get-ChildItem -LiteralPath $outputDirectory -Filter 'Mouzi.ExplorerExtension.*' -File)) {
+        try {
+            $stream = [IO.File]::Open($file.FullName, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+            $stream.Dispose()
+        }
+        catch {
+            throw "Cannot safely rebuild because '$($file.FullName)' is unavailable: $($_.Exception.Message)"
+        }
+    }
+}
+
 function Restart-SessionExplorer {
     param(
         [Mouzi.ExplorerDevelopment.ExplorerShellToken]$ShellToken,

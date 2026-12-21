@@ -30,13 +30,10 @@ try {
     if ($explorer) {
         $shellToken = [Mouzi.ExplorerDevelopment.ExplorerShellToken]::Capture($sessionId)
         Write-Host 'Stopping Explorer so the previous COM DLL is released...'
-        $explorer | Stop-Process -Force
-        $explorer | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue
+        Stop-ExplorerProcesses -Processes $explorer -SessionId $sessionId
     }
 
-    if (Get-SessionExplorer -SessionId $sessionId) {
-        throw 'Explorer is still running in the current session. Cannot safely continue.'
-    }
+    Assert-ExtensionOutputUnlocked -ComHost $comHost
 
     Write-Host 'Building the x64 Explorer extension...'
     & dotnet build $project --configuration Debug
