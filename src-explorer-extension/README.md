@@ -3,7 +3,10 @@
 This is a minimal 64-bit COM context-menu handler for Windows Explorer. It adds
 an **Apply Mouzi rule** submenu to the classic file context menu and populates
 it with enabled rule names returned by the running
-`mouzi.exe --list-rules --json`. Selecting a rule passes the selected files to
+`mouzi.exe --list-rules --json`. For identical names, the first
+enabled rule by priority and ID is displayed and applied. Earlier CLI versions
+that return and reject duplicate names expose only unambiguous enabled rules in the menu.
+Selecting a rule passes the selected files to
 that same executable as a temporary UTF-8 JSON file through
 `--force-rule <name> --files-from <file>`. The list is removed when processing exits. Explorer does
 show an indeterminate progress window during processing. On a per-file failure

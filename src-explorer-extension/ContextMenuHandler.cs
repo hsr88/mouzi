@@ -345,14 +345,12 @@ public sealed class ContextMenuHandler : IShellExtInit, IContextMenu
 
     private static IReadOnlyList<string> LoadEnabledRuleNames(string mouziExecutable)
     {
-        var extensionDirectory = Path.GetDirectoryName(mouziExecutable)!;
-
         try
         {
             var startInfo = new ProcessStartInfo
             {
                 FileName = mouziExecutable,
-                WorkingDirectory = extensionDirectory,
+                WorkingDirectory = Path.GetDirectoryName(mouziExecutable)!,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -380,41 +378,46 @@ public sealed class ContextMenuHandler : IShellExtInit, IContextMenu
 
             var output = outputTask.GetAwaiter().GetResult();
             _ = errorTask.GetAwaiter().GetResult();
-            if (process.ExitCode != 0)
-            {
-                return [];
-            }
-
-            using var document = JsonDocument.Parse(output);
-            if (document.RootElement.ValueKind != JsonValueKind.Array)
-            {
-                return [];
-            }
-
-            var names = new List<string>();
-            foreach (var rule in document.RootElement.EnumerateArray())
-            {
-                if (!rule.TryGetProperty("enabled", out var enabled)
-                    || enabled.ValueKind != JsonValueKind.True
-                    || !rule.TryGetProperty("name", out var name)
-                    || name.ValueKind != JsonValueKind.String)
-                {
-                    continue;
-                }
-
-                var value = name.GetString();
-                if (!string.IsNullOrWhiteSpace(value))
-                {
-                    names.Add(value);
-                }
-            }
-
-            return names;
+            return process.ExitCode == 0 ? ParseEnabledRuleNames(output) : [];
         }
         catch
         {
             return [];
         }
+    }
+
+    private static IReadOnlyList<string> ParseEnabledRuleNames(string output)
+    {
+        using var document = JsonDocument.Parse(output);
+        if (document.RootElement.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var names = new List<string>();
+        var nameCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var rule in document.RootElement.EnumerateArray())
+        {
+            if (!rule.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String)
+            {
+                continue;
+            }
+
+            var value = name.GetString();
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                continue;
+            }
+
+            nameCounts[value] = nameCounts.GetValueOrDefault(value) + 1;
+            if (rule.TryGetProperty("enabled", out var enabled) && enabled.ValueKind == JsonValueKind.True)
+            {
+                names.Add(value);
+            }
+        }
+
+        // Earlier CLI versions reject all duplicate names, including disabled rules.
+        return names.Where(name => nameCounts[name] == 1).ToArray();
     }
 
     private static string EscapeMenuText(string value) => value.Replace("&", "&&");
