@@ -82,11 +82,6 @@ PowerShell session:
 This removes the current-user menu entry and COM class registration directly
 from the registry and restarts Explorer.
 
-If an older development script registered the COM class for the whole machine,
-that entry requires a one-time elevated cleanup to test a purely per-user
-registration. Verify that the machine-wide class points to the development
-COM host before removing it.
-
 If rule lookup fails or no enabled rules exist, the submenu displays a disabled
 **No active rules available** item in the selected language. Rule lookup
 has a three-second timeout. To debug managed code, launch the Explorer context
