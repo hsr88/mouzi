@@ -176,6 +176,16 @@ function Get-SessionExplorer {
         Where-Object { $_.SessionId -eq $SessionId }
 }
 
+function Get-ExplorerRestartToken {
+    param([int]$SessionId)
+
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $principal = [Security.Principal.WindowsPrincipal]::new($identity)
+    if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        return [Mouzi.ExplorerDevelopment.ExplorerShellToken]::Capture($SessionId)
+    }
+}
+
 function Stop-ExplorerProcesses {
     param(
         [System.Diagnostics.Process[]]$Processes,
@@ -220,20 +230,23 @@ function Restart-SessionExplorer {
         [int]$SessionId
     )
 
-    if ($null -eq $ShellToken) {
-        return
-    }
-
     try {
         if (-not (Get-SessionExplorer -SessionId $SessionId)) {
             Write-Host 'Starting Explorer...'
-            $ShellToken.StartExplorer()
+            if ($null -ne $ShellToken) {
+                $ShellToken.StartExplorer()
+            }
+            else {
+                Start-Process -FilePath (Join-Path $env:WINDIR 'explorer.exe')
+            }
         }
     }
     catch {
         Write-Warning "Could not restart Explorer: $($_.Exception.Message)"
     }
     finally {
-        $ShellToken.Dispose()
+        if ($null -ne $ShellToken) {
+            $ShellToken.Dispose()
+        }
     }
 }
