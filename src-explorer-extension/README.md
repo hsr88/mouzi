@@ -48,7 +48,7 @@ Rule names are displayed as saved in Mouzi.
 
 ## Build
 
-Run the development script from an elevated 64-bit PowerShell session:
+Run the development script from a 64-bit PowerShell session:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
@@ -56,13 +56,14 @@ Set-ExecutionPolicy -Scope Process Bypass
 ```
 
 The script stops Explorer to release the previous in-process DLL, builds the
-x64 COM host, registers the COM class and current-user menu entry, then starts
-Explorer again.
+x64 COM host, registers the COM class and menu entry for the current user, then
+starts Explorer again.
 It also restarts Explorer if the build or registration fails.
 
-Both development scripts retain the desktop shell's unelevated access token
-before stopping Explorer and use that token for the restart. A failed token
-capture aborts before stopping the existing shell.
+When run from elevated PowerShell, both development scripts retain the desktop
+shell's unelevated access token before stopping Explorer and use that token for
+the restart. A failed token capture aborts before stopping the existing shell.
+From an unelevated session, the scripts can restart Explorer directly.
 They verify that the original Explorer processes have exited. If Windows
 restarts Explorer automatically, the rebuild checks that its output files are
 available before compiling the extension.
@@ -71,16 +72,20 @@ Start the intended compatible Mouzi build in the current Windows session
 before using the context menu. The extension resolves the running executable's
 path at runtime.
 
-To remove the development registration, run this from an elevated 64-bit
+To remove the development registration, run this from a 64-bit
 PowerShell session:
 
 ```powershell
 .\deregister-dev.ps1
 ```
 
-This removes the current-user menu entry, unregisters the generated COM host,
-and restarts Explorer. The COM host must still exist in the build output for
-`regsvr32 /u` to remove its COM registration.
+This removes the current-user menu entry and COM class registration directly
+from the registry and restarts Explorer.
+
+If an older development script registered the COM class for the whole machine,
+that entry requires a one-time elevated cleanup to test a purely per-user
+registration. Verify that the machine-wide class points to the development
+COM host before removing it.
 
 If rule lookup fails or no enabled rules exist, the submenu displays a disabled
 **No active rules available** item in the selected language. Rule lookup
