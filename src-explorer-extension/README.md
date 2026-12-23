@@ -34,8 +34,20 @@ can be resolved. If both stable and beta installations are running in the same
 session, close one before using the submenu. The extension rechecks the path
 before applying a rule.
 
-The regular Mouzi installers do not install this extension yet. The scripts
-below register and unregister it for development.
+The NSIS Windows installer offers the optional Explorer context menu. Run the
+same installer again and choose to add/reinstall components to enable or disable
+the extension later. Automatic updates retain the saved selection.
+
+The installer checks for the x64 .NET 10 Desktop Runtime and downloads the
+Microsoft-signed runtime when necessary during an interactive installation.
+The extension is registered for the current Windows user. It is installed in
+a versioned directory below Mouzi's installation directory, so an update can
+complete while Explorer is still using the previous version. The installer
+notifies Explorer of the registration change and offers to restart it when an
+existing registration changes. A delayed cleanup removes locked old files at
+the next sign-in.
+
+The scripts below register and unregister the extension for development.
 
 ## Language
 

@@ -1,0 +1,12 @@
+{
+  "build": {
+    "beforeBundleCommand": "dotnet build src-explorer-extension/Mouzi.ExplorerExtension.csproj --configuration Release"
+  },
+  "bundle": {
+    "windows": {
+      "nsis": {
+        "template": "./installer.nsi"
+      }
+    }
+  }
+}
