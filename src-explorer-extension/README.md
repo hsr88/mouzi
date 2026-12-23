@@ -44,8 +44,9 @@ The extension is registered for the current Windows user. It is installed in
 a versioned directory below Mouzi's installation directory, so an update can
 complete while Explorer is still using the previous version. The installer
 notifies Explorer of the registration change and offers to restart it when an
-existing registration changes. A delayed cleanup removes locked old files at
-the next sign-in.
+existing registration changes. The installer attempts to schedule cleanup of
+locked old files for the next sign-in. If the files remain locked or scheduling
+fails, a subsequent installer run retries the cleanup.
 
 The scripts below register and unregister the extension for development.
 
