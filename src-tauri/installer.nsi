@@ -516,6 +516,7 @@ FunctionEnd
 ;Languages
 {{#each languages}}
 !insertmacro MUI_LANGUAGE "{{this}}"
+!insertmacro MOUZI_EXPLORER_LANGUAGE "{{this}}"
 {{/each}}
 !insertmacro MUI_RESERVEFILE_LANGDLL
 {{#each language_files}}

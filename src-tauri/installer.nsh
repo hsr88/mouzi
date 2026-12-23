@@ -1,5 +1,6 @@
 !include LogicLib.nsh
 !include nsDialogs.nsh
+!include /CHARSET=UTF8 "${__FILEDIR__}\installer-explorer-languages.nsh"
 
 !define MOUZI_EXPLORER_STATE "Software\cc.mouzi.app\Installer"
 !define MOUZI_EXPLORER_SOURCE "${__FILEDIR__}\..\src-explorer-extension"
@@ -43,16 +44,19 @@ Function MouziExplorerPageShow
   ${EndIf}
 
   StrCpy $MouziExplorerInteractive "-Interactive"
-  !insertmacro MUI_HEADER_TEXT "Mouzi components" "Choose whether to integrate Mouzi with Windows Explorer."
+  !insertmacro MUI_HEADER_TEXT "$(MouziExplorerTitle)" "$(MouziExplorerSubtitle)"
   nsDialogs::Create 1018
   Pop $0
   ${If} $0 == error
     Abort
   ${EndIf}
-  ${NSD_CreateCheckbox} 0 12u 100% 14u "Install the Explorer context menu"
+  ${If} $(^RTL) == 1
+    nsDialogs::SetRTL $(^RTL)
+  ${EndIf}
+  ${NSD_CreateCheckbox} 0 12u 100% 14u "$(MouziExplorerInstallCheckbox)"
   Pop $MouziExplorerCheckbox
   ${NSD_SetState} $MouziExplorerCheckbox $MouziExplorerChoice
-  ${NSD_CreateLabel} 0 36u 100% 44u "Apply a Mouzi rule directly to selected files in Explorer. If required, Microsoft .NET 10 Desktop Runtime (x64) will be downloaded and installed."
+  ${NSD_CreateLabel} 0 36u 100% 68u "$(MouziExplorerDescription)"
   Pop $0
   nsDialogs::Show
 FunctionEnd
