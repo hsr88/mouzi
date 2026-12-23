@@ -1,4 +1,5 @@
 use crate::db::{self, Rule};
+use std::collections::HashSet;
 use std::error::Error;
 use std::ffi::OsString;
 use std::io::{self, Write};
@@ -50,7 +51,8 @@ pub fn run_if_requested() -> Option<ExitCode> {
     let result = (|| -> Result<(), Box<dyn Error>> {
         let data_dir =
             crate::app_data_dir().ok_or("Could not locate the application data directory")?;
-        let rules = load_rules(&db::database_path(&data_dir))?;
+        let mut rules = load_rules(&db::database_path(&data_dir))?;
+        retain_first_rule_per_name(&mut rules);
         write_rules(&mut io::stdout().lock(), &rules, json)
     })();
 
@@ -73,8 +75,10 @@ fn write_help(output: &mut impl Write) -> io::Result<()> {
       Show this help and exit.
   {LIST_USAGE}
       List saved rules. --json writes the rules as JSON.
+      Duplicate names are listed once, preferring the first enabled rule by priority and ID.
   {FORCE_USAGE}
       Apply one named rule directly, skipping its filename regex and file type filter.
+      If names are duplicated, the first enabled rule by priority and ID is used.
       For this command, JSON is input: a UTF-8 array of absolute file paths.
       --files-from reads that array from a file.
   mouzi --add-folder <path>
@@ -105,6 +109,19 @@ fn load_rules(path: &Path) -> Result<Vec<Rule>, Box<dyn Error>> {
         return Ok(Vec::new());
     }
     Ok(db::get_rules_read_only(path)?)
+}
+
+fn retain_first_rule_per_name(rules: &mut Vec<Rule>) {
+    let enabled_names: HashSet<_> = rules
+        .iter()
+        .filter(|rule| rule.enabled)
+        .map(|rule| rule.name.clone())
+        .collect();
+    let mut seen_names = HashSet::new();
+    rules.retain(|rule| {
+        (rule.enabled || !enabled_names.contains(&rule.name))
+            && seen_names.insert(rule.name.clone())
+    });
 }
 
 fn run_force_rule(args: &[OsString]) -> ExitCode {
@@ -332,6 +349,38 @@ mod tests {
             "destination": "Invoices", "action": "move", "folder_id": 0
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn list_reports_one_rule_per_name_and_prefers_enabled_rules() {
+        let mut disabled = example_rule();
+        disabled.name = "Invoices".into();
+        let mut first = disabled.clone();
+        first.id = Some(13);
+        first.enabled = true;
+        let mut duplicate = first.clone();
+        duplicate.id = Some(14);
+        let mut differently_cased = first.clone();
+        differently_cased.id = Some(15);
+        differently_cased.name = "invoices".into();
+        let mut disabled_only = example_rule();
+        disabled_only.id = Some(16);
+        disabled_only.name = "Disabled only".into();
+        let mut disabled_duplicate = disabled_only.clone();
+        disabled_duplicate.id = Some(17);
+        let mut rules = vec![
+            disabled,
+            first,
+            duplicate,
+            differently_cased,
+            disabled_only,
+            disabled_duplicate,
+        ];
+        retain_first_rule_per_name(&mut rules);
+        assert_eq!(
+            rules.iter().map(|rule| rule.id).collect::<Vec<_>>(),
+            vec![Some(13), Some(15), Some(16)]
+        );
     }
 
     #[test]
