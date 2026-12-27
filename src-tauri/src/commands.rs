@@ -406,7 +406,7 @@ pub fn get_version_cmd(app: AppHandle) -> Result<(String, String), String> {
     if cfg!(feature = "msix-test") {
         return Ok((format!("{version} (MSIX test)"), "2026-10-17".into()));
     }
-    let release_date = "2026-12-19".to_string();
+    let release_date = "2026-12-27".to_string();
     Ok((version, release_date))
 }
 

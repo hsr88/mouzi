@@ -1,6 +1,6 @@
 [package]
 name = "mouzi"
-version = "0.3.0"
+version = "0.3.1"
 description = "Mouzi - Intelligent file organizer for Windows"
 authors = ["mouzi"]
 edition = "2021"

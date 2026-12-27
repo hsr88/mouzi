@@ -22,7 +22,7 @@ with zipfile.ZipFile(package) as z:
     assert ident.attrib["Name"] == identity["name"]
     assert ident.attrib["Publisher"] == identity["publisher"]
     assert ident.attrib["ProcessorArchitecture"] == "x64"
-    assert ident.attrib["Version"] == ("1.3.0.0" if store else "1.2.2.0")
+    assert ident.attrib["Version"] == ("1.3.1.0" if store else "1.2.2.0")
     app = manifest.find("m:Applications/m:Application", ns)
     assert app.attrib["EntryPoint"] == "Windows.FullTrustApplication"
     assert app.attrib["Executable"] == ("mouzi-store.exe" if store else "mouzi-msix-test.exe")

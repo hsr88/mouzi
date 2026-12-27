@@ -1,7 +1,7 @@
-# Mouzi 0.3.0 • Store package 1.3.0.0 • 2026-12-19
+# Mouzi 0.3.1 • Store package 1.3.1.0 • 2026-12-27
 
-This update adds file age filters, quarter folders, optional name cleanup, rule testing and duplication. It improves window handling and waits for downloads during scheduled runs.
+This update reduces memory use when Mouzi runs in the Windows system tray. Closing the tray panel and Settings releases WebView2. Folder monitoring and scheduled organization continue in the native process. The next click reloads the interface.
 
-For certification, launch Mouzi, add a temporary folder in Settings, and create a move rule for TXT files. Select Test rule and choose a sample file. This previews the result without making changes. Save, preview the folder, approve a file and try Undo in History. No sign-in is required.
+For certification, open Mouzi, add a temporary folder, and save a move rule for TXT files. Close Settings and the tray panel, then create a TXT file in the folder. After the configured delay, reopen Settings from the tray, check History and try Undo. Choose Quit from the tray to exit. No sign-in is required.
 
-The full-trust desktop process watches folders chosen by the user, applies local file rules and keeps an undo history. It can remain in the system tray. Startup is optional and disabled by default. Updates are managed by Microsoft Store. This package has a separate profile and no external payment or donation controls.
+The full-trust desktop process watches folders chosen by the user, applies local rules and keeps an undo history. Startup is optional and disabled by default. Microsoft Store handles updates. This package has a separate profile and no external payment or donation controls.
