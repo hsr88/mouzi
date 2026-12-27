@@ -97,10 +97,11 @@ from the registry and restarts Explorer.
 
 Explorer waits up to one second for each rule lookup. The extension keeps the
 last successful list per Mouzi executable path in memory. On timeout, it uses
-that list or omits the submenu if no list has been cached yet. A successful
-empty list replaces the cached list. If lookup returns an error before the
-timeout or the available list is empty, the submenu displays a disabled
-**No active rules available** item in the selected language. To debug managed
-code, open the context menu and attach Visual Studio to the 64-bit `explorer.exe`
-process. Shell extensions run inside Explorer, so keep this placeholder isolated
-to a development account or VM while iterating.
+that list or omits the submenu if no list has been cached yet. A lookup that
+finishes successfully after the menu timeout can still update the cache for
+the next menu. A successful empty list replaces the cached list. If lookup
+returns an error before the timeout or the available list is empty, the submenu
+displays a disabled **No active rules available** item in the selected language.
+To debug managed code, open the context menu and attach Visual Studio to the
+64-bit `explorer.exe` process. Shell extensions run inside Explorer, so keep this
+placeholder isolated to a development account or VM while iterating.

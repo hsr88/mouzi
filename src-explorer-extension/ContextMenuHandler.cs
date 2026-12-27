@@ -32,8 +32,9 @@ public sealed class ContextMenuHandler : IShellExtInit, IContextMenu
     // Leave this at null to use Mouzi's saved language.
     private const string? MenuLanguageOverride = null;
 
-    private static readonly ConcurrentDictionary<string, IReadOnlyList<string>> CachedRuleNames =
-        new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, (long LookupId, IReadOnlyList<string> RuleNames)>
+        CachedRuleNames = new(StringComparer.OrdinalIgnoreCase);
+    private static long _nextRuleLookupId;
 
     private uint _commandCount;
     private string? _mouziExecutable;
@@ -354,23 +355,20 @@ public sealed class ContextMenuHandler : IShellExtInit, IContextMenu
 
     private static IReadOnlyList<string>? LoadEnabledRuleNames(string mouziExecutable)
     {
+        var lookupId = Interlocked.Increment(ref _nextRuleLookupId);
         // Bound the menu's wait even if starting or terminating the process is slow.
-        var ruleNamesTask = Task.Run(() => RunRuleListCommand(mouziExecutable));
+        var ruleNamesTask = Task.Run(() => RunRuleListCommand(mouziExecutable, lookupId));
         if (ruleNamesTask.Wait(RuleListTimeoutMilliseconds)
             && ruleNamesTask.Result is { TimedOut: false } result)
         {
-            if (result.RuleNames is { } ruleNames)
-            {
-                CachedRuleNames[mouziExecutable] = ruleNames;
-            }
-
             return result.RuleNames ?? [];
         }
 
-        return CachedRuleNames.GetValueOrDefault(mouziExecutable);
+        return CachedRuleNames.TryGetValue(mouziExecutable, out var cached) ? cached.RuleNames : null;
     }
 
-    private static (IReadOnlyList<string>? RuleNames, bool TimedOut) RunRuleListCommand(string mouziExecutable)
+    private static (IReadOnlyList<string>? RuleNames, bool TimedOut) RunRuleListCommand(
+        string mouziExecutable, long lookupId)
     {
         var timedOut = false;
         try
@@ -406,7 +404,16 @@ public sealed class ContextMenuHandler : IShellExtInit, IContextMenu
 
             var output = outputTask.GetAwaiter().GetResult();
             _ = errorTask.GetAwaiter().GetResult();
-            return (process.ExitCode == 0 ? ParseEnabledRuleNames(output) : null, false);
+            var ruleNames = process.ExitCode == 0 ? ParseEnabledRuleNames(output) : null;
+            if (ruleNames is not null)
+            {
+                var completedLookup = (lookupId, ruleNames);
+                // An older lookup can finish after a newer one has updated the cache.
+                CachedRuleNames.AddOrUpdate(mouziExecutable, completedLookup,
+                    (_, cached) => cached.LookupId < lookupId ? completedLookup : cached);
+            }
+
+            return (ruleNames, false);
         }
         catch
         {
