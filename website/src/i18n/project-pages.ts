@@ -56,6 +56,49 @@ for (const lang of Object.keys(release020) as L[]) {
   data[lang].changelog.entries = { '0.2.0': release020[lang], ...data[lang].changelog.entries };
 }
 
+const release031: Record<L, { title: string; items: string[] }> = {
+  "pl": {
+    "title": "Mniejsze zużycie pamięci w tle na Windowsie",
+    "items": [
+      "Gdy zamkniesz panel przy zegarze i Ustawienia, Mouzi zwolni pamięć zajmowaną przez WebView2. Nadal obserwuje foldery i porządkuje pliki zgodnie z harmonogramem.",
+      "Ponowne otwarcie okna może potrwać chwilę dłużej, bo interfejs ładuje się od nowa.",
+      "Jeśli masz najnowszą wersję z GitHuba, Mouzi przez godzinę pomija kolejne automatyczne sprawdzenia. W każdej chwili możesz sprawdzić aktualizacje w zakładce „O aplikacji”."
+    ]
+  },
+  "es": {
+    "title": "Menos memoria en segundo plano en Windows",
+    "items": [
+      "Al cerrar el panel de la bandeja del sistema y la configuración, Mouzi libera la memoria de WebView2. Sigue supervisando las carpetas y ejecutando las tareas programadas.",
+      "La ventana puede tardar un poco más en abrirse de nuevo mientras se carga la interfaz.",
+      "Si ya tienes la última versión de GitHub, Mouzi espera una hora antes de volver a comprobarlo automáticamente. Puedes buscar actualizaciones en «Acerca de» en cualquier momento."
+    ]
+  },
+  "de": {
+    "title": "Weniger Arbeitsspeicher im Hintergrund unter Windows",
+    "items": [
+      "Wenn du das Fenster im Infobereich und die Einstellungen schließt, gibt Mouzi den Speicher von WebView2 frei. Die Ordnerüberwachung und geplante Aufgaben laufen weiter.",
+      "Beim nächsten Öffnen kann es etwas länger dauern, bis die Oberfläche geladen ist.",
+      "Ist die GitHub-Version aktuell, setzt Mouzi die automatische Suche nach Updates für eine Stunde aus. Unter „Über“ kannst du jederzeit selbst nach Updates suchen."
+    ]
+  },
+  "fr": {
+    "title": "Moins de mémoire utilisée en arrière-plan sous Windows",
+    "items": [
+      "Quand vous fermez le panneau de la zone de notification et les paramètres, Mouzi libère la mémoire de WebView2. La surveillance des dossiers et les tâches planifiées continuent.",
+      "La prochaine ouverture peut prendre un peu plus de temps, car Mouzi recharge l’interface.",
+      "Si votre version GitHub est à jour, Mouzi attend une heure avant la prochaine vérification automatique. Vous pouvez toujours lancer une vérification dans « À propos »."
+    ]
+  },
+  "it": {
+    "title": "Meno memoria in background su Windows",
+    "items": [
+      "Quando chiudi il pannello nell’area di notifica e le impostazioni, Mouzi libera la memoria di WebView2. Continua a monitorare le cartelle e a eseguire le attività pianificate.",
+      "La finestra può impiegare un po’ più di tempo a riaprirsi perché Mouzi ricarica l’interfaccia.",
+      "Se la versione di GitHub è aggiornata, Mouzi aspetta un’ora prima del prossimo controllo automatico. Puoi sempre cercare aggiornamenti in «Informazioni»."
+    ]
+  }
+};
+
 const release030: Record<L, { title: string; items: string[] }> = {
   "pl": {
     "title": "Test reguły, wiek plików i nazwy folderów",
@@ -107,7 +150,7 @@ const release021: Record<L, { title: string; items: string[] }> = {
   it: { title: 'Traduzioni complete dei nuovi controlli', items: ['Coda di approvazione, condizioni delle regole, filtri e messaggi tradotti in tutte le 11 lingue.', 'Aggiunti i testi spagnoli mancanti per l’importazione degli archivi.', 'Controlli automatici di chiavi e segnaposto delle traduzioni. Correzione di #67.', 'L’aggiornamento conserva impostazioni, regole e cronologia.'] },
 };
 for (const lang of Object.keys(release021) as L[]) {
-  data[lang].changelog.entries = { '0.3.0': release030[lang], '0.2.1': release021[lang], ...data[lang].changelog.entries };
+  data[lang].changelog.entries = { '0.3.1': release031[lang], '0.3.0': release030[lang], '0.2.1': release021[lang], ...data[lang].changelog.entries };
 }
 
 const analyticsPrivacy = {"pl":["Google Analytics 4 (G-GMDTSE5DFS) działa domyślnie po wejściu na stronę, chyba że wcześniej wyłączono analitykę. Wysyła Google dane strony, sesji, urządzenia i przybliżonej lokalizacji; może zapisywać cookies _ga. Nie otrzymuje danych z aplikacji Mouzi. Funkcje reklamowe są wyłączone.","Cel","Analityka mierzy wizyty, dokumentację i kliknięcia pobrania (wersja, system, pakiet, nazwa pliku i strona). Brak reakcji na baner nie jest zapisywany jako zgoda ani wybór. Kliknięcie „Wyłącz analitykę” zatrzymuje dalszy pomiar, usuwa cookies analityczne i przeładowuje stronę. Wybór pozostaje zapisany do jego zmiany lub usunięcia danych przeglądarki. Ustawienia można ponownie otworzyć poniżej bez zmiany wyboru. Odmowa nie ogranicza strony ani pobrań.","Możesz żądać dostępu, poprawienia, usunięcia lub ograniczenia danych i złożyć skargę do UODO. Wyłączenie analityki nie usuwa danych już wysłanych do Google. Lokalne dane aplikacji pozostają pod Twoją kontrolą.","Pytania o politykę kieruj mailem. Ostatnia aktualizacja: 12 października 2026."],"de":["Google Analytics 4 (G-GMDTSE5DFS) startet standardmäßig beim Seitenbesuch, sofern die Analyse nicht zuvor ausgeschaltet wurde. Google erhält Seiten-, Sitzungs-, Geräte- und ungefähre Standortdaten; _ga-Cookies können gespeichert werden. Daten der Mouzi-App werden nicht übertragen. Werbefunktionen sind deaktiviert.","Zweck","Die Analyse misst Besuche, Dokumentationsnutzung und Download-Klicks (Version, System, Paket, Dateiname und Seite). Ohne Interaktion wird weder eine Entscheidung noch eine Einwilligung gespeichert. „Analyse ausschalten“ stoppt die weitere Messung, löscht Analyse-Cookies und lädt die Seite neu. Die Auswahl bleibt bis zur Änderung oder Löschung der Browserdaten gespeichert. Die Einstellungen unten lassen sich ohne Änderung der Auswahl erneut öffnen. Eine Ablehnung schränkt die Website und Downloads nicht ein.","Du kannst Auskunft, Berichtigung, Löschung oder Einschränkung verlangen und dich bei einer zuständigen Aufsichtsbehörde beschweren. Das Ausschalten löscht keine bereits an Google gesendeten Daten. Lokale App-Daten bleiben unter deiner Kontrolle.","Fragen per E-Mail. Aktualisiert am 12. Oktober 2026."],"es":["Google Analytics 4 (G-GMDTSE5DFS) se inicia por defecto al visitar el sitio, salvo que hayas desactivado el análisis. Envía a Google datos de página, sesión, dispositivo y ubicación aproximada y puede guardar cookies _ga. No recibe datos de la aplicación. Las funciones publicitarias están desactivadas.","Finalidad","El análisis mide visitas, documentación y clics de descarga (versión, sistema, paquete, archivo y página). No responder al aviso no se guarda como consentimiento ni como elección. «Desactivar análisis» detiene la medición, elimina las cookies analíticas y recarga la página. La elección se conserva hasta cambiarla o borrar los datos del navegador. Puedes abrir los ajustes de abajo sin cambiar tu elección. Desactivarlo no limita el sitio ni las descargas.","Puedes solicitar acceso, rectificación, supresión o limitación y reclamar ante la autoridad competente. Desactivar el análisis no borra los datos ya enviados a Google. Los datos locales de la aplicación siguen bajo tu control.","Preguntas por correo. Actualizado: 12 de octubre de 2026."],"fr":["Google Analytics 4 (G-GMDTSE5DFS) démarre par défaut à la visite du site, sauf si vous avez désactivé l’analyse. Il envoie à Google des données de page, session, appareil et localisation approximative et peut enregistrer des cookies _ga. Il ne reçoit aucune donnée de l’application. Les fonctions publicitaires sont désactivées.","Finalité","L’analyse mesure les visites, la documentation et les clics de téléchargement (version, système, paquet, fichier et page). L’absence de réponse au bandeau n’est enregistrée ni comme consentement ni comme choix. « Désactiver l’analyse » arrête la mesure, supprime les cookies analytiques et recharge la page. Le choix reste enregistré jusqu’à sa modification ou à la suppression des données du navigateur. Vous pouvez rouvrir les réglages ci-dessous sans modifier votre choix. Le refus ne limite ni le site ni les téléchargements.","Vous pouvez demander l’accès, la rectification, l’effacement ou la limitation et saisir une autorité compétente. La désactivation ne supprime pas les données déjà envoyées à Google. Les données locales de l’application restent sous votre contrôle.","Questions par e-mail. Mise à jour : 12 octobre 2026."],"it":["Google Analytics 4 (G-GMDTSE5DFS) si avvia per impostazione predefinita quando visiti il sito, salvo precedente disattivazione. Invia a Google dati su pagina, sessione, dispositivo e posizione approssimativa e può salvare cookie _ga. Non riceve dati dall’app. Le funzioni pubblicitarie sono disattivate.","Finalità","L’analisi misura visite, documentazione e clic di download (versione, sistema, pacchetto, file e pagina). La mancata risposta al banner non viene registrata come consenso o scelta. «Disattiva analisi» interrompe la misurazione, elimina i cookie analitici e ricarica la pagina. La scelta rimane salvata finché non viene modificata o vengono cancellati i dati del browser. Puoi riaprire le impostazioni qui sotto senza modificare la scelta. La disattivazione non limita il sito o i download.","Puoi richiedere accesso, rettifica, cancellazione o limitazione e presentare reclamo all’autorità competente. La disattivazione non elimina i dati già inviati a Google. I dati locali dell’app restano sotto il tuo controllo.","Domande via e-mail. Aggiornato il 12 ottobre 2026."]};

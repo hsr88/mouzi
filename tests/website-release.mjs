@@ -58,6 +58,12 @@ try {
     return Promise.all(found.results.map(r => r.data()));
   });
   assert.ok(ruleHits.some(r => r.url.includes('/docs/rules')), 'Rule editor documentation missing from search');
+  const memoryHits = await page.evaluate(async () => {
+    const pagefind = await import('/pagefind/pagefind.js');
+    const found = await pagefind.search('WebView2');
+    return Promise.all(found.results.map(r => r.data()));
+  });
+  assert.ok(memoryHits.some(r => r.url.includes('/docs/windows')), 'Windows tray memory documentation missing from search');
   await page.goto(`http://127.0.0.1:${server.address().port}/download/windows`);
   assert.ok((await page.content()).includes(`Mouzi_${version}_x64-setup.exe`));
   for (const locale of ['', '/pl', '/es', '/de', '/fr', '/it']) {

@@ -55,7 +55,7 @@
 ## ✨ Features
 
 ### 🔇 Silent by Default
-- Runs 24/7 in the background with minimal resource usage (~5 MB RAM)
+- Keeps watching folders when you close the interface. On Windows, Mouzi releases WebView2 while both windows are closed.
 - Automatically organizes new files as they arrive
 - Shows a subtle Windows toast notification with the count of organized files
 - Silent autostart with Windows
@@ -144,9 +144,9 @@ If you want to add a new language, open an issue first so we can confirm the lan
 
 | Installer | Size | Best For |
 |-----------|------|----------|
-| [`Mouzi_0.3.0_x64-setup.exe`](https://mouzi.cc/download) | 4.8 MB | Regular users (auto-installer) |
-| [`Mouzi_0.3.0_x64_en-US.msi`](https://mouzi.cc/download) | 6.8 MB | Enterprise / Active Directory |
-| [`Mouzi_0.3.0_x64-portable.exe`](https://mouzi.cc/download) | 18.7 MB | Power users (no install) |
+| [`Mouzi_0.3.1_x64-setup.exe`](https://mouzi.cc/download) | 4.8 MB | Regular users (auto-installer) |
+| [`Mouzi_0.3.1_x64_en-US.msi`](https://mouzi.cc/download) | 6.8 MB | Enterprise / Active Directory |
+| [`Mouzi_0.3.1_x64-portable.exe`](https://mouzi.cc/download) | 18.5 MB | Power users (no install) |
 
 > ⚠️ **Windows 10/11.** Requires the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) (pre-installed on most systems).
 
@@ -154,9 +154,9 @@ If you want to add a new language, open an issue first so we can confirm the lan
 
 | Package | Size | Best For |
 |---------|------|----------|
-| [`Mouzi_0.3.0_amd64.AppImage`](https://mouzi.cc/download/linux) | 82.9 MB | Universal — works on most distros |
-| [`Mouzi_0.3.0_amd64.deb`](https://mouzi.cc/download/linux) | 8.7 MB | Debian, Ubuntu, Mint, Pop!_OS |
-| [`Mouzi-0.3.0-1.x86_64.rpm`](https://mouzi.cc/download/linux) | 8.7 MB | Fedora, openSUSE, RHEL |
+| [`Mouzi_0.3.1_amd64.AppImage`](https://mouzi.cc/download/linux) | 82.8 MB | Universal — works on most distros |
+| [`Mouzi_0.3.1_amd64.deb`](https://mouzi.cc/download/linux) | 8.7 MB | Debian, Ubuntu, Mint, Pop!_OS |
+| [`Mouzi-0.3.1-1.x86_64.rpm`](https://mouzi.cc/download/linux) | 8.7 MB | Fedora, openSUSE, RHEL |
 
 > 🐧 **Linux requirements:** `libwebkit2gtk-4.1` and `libayatana-appindicator3`. Most modern distros have these pre-installed.
 
@@ -285,13 +285,13 @@ executable with `.\`.
 
 ---
 
-## 🆕 Mouzi 0.3.0
+## 🆕 Mouzi 0.3.1
 
-Test a rule with one file before saving it, or duplicate an existing rule as a disabled draft. Filter files by age in days or calendar months. Use the last modification date to move an invoice into `Invoices/{year}-Q{quarter}`. Optional filename cleanup standardizes letter case, spacing, Unicode and punctuation without overwriting existing files.
+On Windows, closing the tray panel and Settings now releases WebView2. Mouzi keeps watching your folders and running scheduled tasks. Opening the panel again may take a little longer while the interface loads.
 
-Use `--settings` for direct access to Settings, `--list-rules` to inspect the profile, or `--force-rule` to run a rule on explicit paths. Scheduled runs now respect the download delay.
+On Windows and Linux, the GitHub edition skips repeat automatic checks for an hour when you already have the latest version. You can check manually in **Settings → About**. The Store edition receives updates through Microsoft Store.
 
-[Full release notes](https://github.com/hsr88/mouzi/releases/tag/v0.3.0) · [Documentation](https://mouzi.cc/docs)
+[Full release notes](https://github.com/hsr88/mouzi/releases/tag/v0.3.1) · [Documentation](https://mouzi.cc/docs)
 
 ---
 
@@ -303,12 +303,13 @@ MVP with default rules, multi-language support, dark mode, history & undo, start
 
 Rule testing and duplication, modification-age conditions, filename cleanup and date-based destinations with quarters ([#73](https://github.com/hsr88/mouzi/issues/73)).
 
+On Windows, Mouzi releases WebView2 after the last window closes and keeps monitoring folders in the background ([#60](https://github.com/hsr88/mouzi/issues/60)).
+
 ### Upcoming
 
 - [ ] **Recursive folder watching** · Let users opt in to watching subfolders. Skip destination folders to prevent files from moving in loops. See [#52](https://github.com/hsr88/mouzi/issues/52).
 - [ ] **Sort ZIP archives by their contents** · Use the file extensions inside each ZIP to sort the whole archive without extracting it. Limit the scan and fall back to normal archive rules if it can't finish. Skip nested archives. See [#70](https://github.com/hsr88/mouzi/issues/70).
 - [ ] **Optional screenshot cleanup** · Preview screenshots older than a chosen number of days in system or custom folders, then move them to the Recycle Bin or Trash.
-- [ ] **Lower memory use when idle** · Measure how much RAM Mouzi can save on Windows by releasing unused windows while folder monitoring, scheduled runs and the tray menu stay active. See [#60](https://github.com/hsr88/mouzi/issues/60).
 - [ ] **Windows 10 download checks** · Retest installer downloads in Chrome to confirm Mouzi waits for the browser and virus scanner to finish. See [#71](https://github.com/hsr88/mouzi/issues/71).
 - [ ] npm wrapper (`npm install -g mouzi`) for cross-platform CLI install
 - [ ] Local AI tagging (ONNX runtime for content classification)

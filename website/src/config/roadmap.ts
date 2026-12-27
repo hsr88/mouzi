@@ -121,4 +121,11 @@ export const roadmap: RoadmapItem[] = [
     target: 'v0.3.0',
     issue: 'https://github.com/hsr88/mouzi/issues/73',
   },
+  {
+    title: 'Lower memory use in the Windows tray',
+    description: 'Mouzi releases WebView2 after you close the tray panel and Settings. Folder monitoring and scheduled runs continue.',
+    status: 'shipped',
+    target: 'v0.3.1',
+    issue: 'https://github.com/hsr88/mouzi/issues/60',
+  },
 ];

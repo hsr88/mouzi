@@ -4,7 +4,7 @@ description: Install the AppImage, DEB or RPM and solve common tray, Wayland and
 section: Platforms
 order: 2
 platforms: [linux]
-updated: 2026-12-19
+updated: 2026-12-27
 ---
 
 Mouzi ships official x86_64 Linux builds as AppImage, DEB and RPM packages.
@@ -75,6 +75,10 @@ When `XDG_DATA_HOME` is not set, this is normally:
 ```
 
 Archive imports use `$XDG_CACHE_HOME/mouzi/archive-imports`, normally `~/.cache/mouzi/archive-imports`.
+
+## Update checks
+
+In 0.3.1, an automatic check that finds no update prevents another automatic request for an hour. You can check manually in **Settings → About**. The change to WebView2 memory use applies only to Windows. Linux uses WebKitGTK.
 
 ## macOS
 

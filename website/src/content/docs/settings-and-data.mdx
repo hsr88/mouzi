@@ -4,7 +4,7 @@ description: Reference for language, theme, startup, safety settings, storage pa
 section: Reference
 order: 2
 platforms: [windows, linux]
-updated: 2026-12-19
+updated: 2026-12-27
 ---
 
 Mouzi stores configuration and history locally in one SQLite database. There is no account or cloud synchronization.
@@ -59,16 +59,16 @@ The database contains full local paths and file names from History. Do not attac
 
 ## Upgrading from stable or private beta
 
-Stable 0.3.0 reuses the existing stable database and preserves settings, rules and watched folders. Private beta profiles are separate and are not imported automatically. Older History remains visible, but entries without verification records require manual restoration. Back up the database before upgrading if you need a restorable copy.
+Stable 0.3.1 reuses the existing stable database and preserves settings, rules and watched folders. Private beta profiles are separate and are not imported automatically. Older History remains visible, but entries without verification records require manual restoration. Back up the database before upgrading if you need a restorable copy.
 
 ## Reset the application
 
-Quit Mouzi and remove or rename `mouzi.db`. The next launch creates fresh defaults, including the Downloads folder, starter rules and enabled autostart.
+Quit Mouzi and remove or rename `mouzi.db`. The direct build restores the default Downloads folder, starter rules and autostart preference. The Microsoft Store edition starts with no watched folders and uses the Windows startup setting.
 
 Resetting the database does not delete organized files and does not undo earlier moves.
 
 ## Updates
 
-Mouzi can check the official GitHub updater feed and install a newer release after you confirm. Checks can be disabled under **Settings → General**. The About screen also provides a manual check.
+Mouzi can check the official GitHub updater feed and install a newer release after you confirm. Checks can be disabled under **Settings → General**. When the installed version is current, Mouzi saves the time of that check locally and skips automatic requests for an hour. A failed check does not start the timer. You can always check manually in **Settings → About**. Microsoft Store handles updates for the Store edition.
 
 Updater packages carry a Tauri updater signature verified against a public key embedded in Mouzi. This integrity signature is separate from Windows Authenticode code signing.

@@ -4,7 +4,7 @@ description: Choose an installer, understand SmartScreen, autostart, portable mo
 section: Platforms
 order: 1
 platforms: [windows]
-updated: 2026-12-19
+updated: 2026-12-27
 ---
 
 Mouzi supports 64-bit Windows 10 and Windows 11.
@@ -17,13 +17,13 @@ Mouzi supports 64-bit Windows 10 and Windows 11.
 | MSI | Managed deployment | Useful with enterprise deployment tools |
 | Portable EXE | Testing or no-install use | Runs directly, but still uses your Windows profile for data |
 
-The direct Windows build of Mouzi 0.3.0 checks the signed public updater feed by default. When a newer version is available, you can install it from the popup or About screen and restart Mouzi. Disable automatic checks under **Settings → General** if you prefer manual downloads.
+The direct Windows build of Mouzi 0.3.1 checks for updates when you open the tray panel. If you already have the latest version, it skips automatic checks for one hour. When a newer version is available, you can install it from the popup or About screen and restart Mouzi. Disable automatic checks under **Settings → General** if you prefer manual downloads.
 
 ## SmartScreen and signatures
 
 The Microsoft Store edition uses a separate profile, receives updates through the Store and does not register Explorer context commands.
 
-The direct 0.3.0 Windows files are unsigned with Authenticode and may show **Windows protected your PC**. Only continue if the file came from [mouzi.cc](/download/windows) or the official [GitHub release](https://github.com/hsr88/mouzi/releases).
+The direct 0.3.1 Windows files are unsigned with Authenticode and may show **Windows protected your PC**. Only continue if the file came from [mouzi.cc](/download/windows) or the official [GitHub release](https://github.com/hsr88/mouzi/releases).
 
 Production signing through SignPath is being prepared for a future release. Do not assume a file is signed merely because it is newer; check it in PowerShell:
 
@@ -33,13 +33,15 @@ Get-AuthenticodeSignature .\Mouzi_*.exe | Format-List Status, StatusMessage, Sig
 
 For a signed release, `Status` should be `Valid`. See [Security](/docs/security) for the limits of signatures and checksums.
 
-## WebView2
+## WebView2 and memory use
+
+Starting with Mouzi 0.3.1, the Windows tray icon can run without an open WebView2 window. Close both the panel and Settings to release the interface. Minimizing Settings leaves its window open. Folder monitoring, notifications and scheduled runs continue until you choose **Quit** from the tray menu. The next window may take a little longer to appear.
 
 Mouzi uses Microsoft Edge WebView2 for its interface. It is normally present on supported Windows systems. If the window does not open, install or repair the WebView2 Runtime from Microsoft and launch Mouzi again.
 
 ## Start with Windows
 
-**Start with system** is enabled on first run. Change it under **Settings → General**. Mouzi registers a per-user startup entry; it does not need administrator rights to start with your account.
+In a direct installation, **Start with system** is enabled on first run. In the Store edition, it is off by default. Change it under **Settings → General**. Mouzi registers a per-user startup entry; it does not need administrator rights to start with your account.
 
 Before deleting a portable executable, disable **Start with system** if you previously left it enabled.
 

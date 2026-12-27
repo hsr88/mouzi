@@ -4,7 +4,7 @@ description: Diagnose files that did not move, unexpected rule matches, missing 
 section: Reference
 order: 1
 platforms: [windows, linux]
-updated: 2026-12-19
+updated: 2026-12-27
 ---
 
 ## A file did not move
@@ -42,6 +42,10 @@ The Windows installers and portable EXE on GitHub have no Authenticode signature
 ## The Linux tray icon is missing
 
 Install an AppIndicator/KStatusNotifierItem extension or package for your desktop. On GNOME, sign out and back in after enabling the extension. Mouzi can be running even when the desktop has no tray host.
+
+## WebView2 is still using memory
+
+On Windows, close the tray panel and Settings. A minimized window still uses WebView2. Give the runtime a few seconds to exit and check the processes grouped under Mouzi in Task Manager. Other programs can have their own WebView2 processes.
 
 ## The window is blank or does not open
 

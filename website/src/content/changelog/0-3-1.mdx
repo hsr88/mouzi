@@ -1,0 +1,13 @@
+---
+version: 0.3.1
+date: 2026-12-27
+title: Lower memory use in the Windows tray
+---
+
+Close the tray panel and Settings on Windows and Mouzi now releases WebView2. Folder monitoring and scheduled runs continue in the background. Opening a window again may take a little longer while the interface loads.
+
+On one Windows PC with a separate test profile, Mouzi and its child processes used about 4 MiB of private working memory after both windows closed, down from about 105 MiB on the same machine with 0.3.0. Memory use varies by system and workload.
+
+The [direct downloads](/download) for Windows and Linux also check for updates less often. When Mouzi finds that you have the latest version, it skips repeat checks for an hour. You can still check manually in **Settings → About**. The Microsoft Store edition gets updates through the Store.
+
+See [Mouzi on Windows](/docs/windows) for details about closing windows and quitting the app.
