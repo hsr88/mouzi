@@ -267,11 +267,14 @@ mouzi --list-rules
 mouzi --list-rules --json
 ```
 
-The text output shows each listed rule's ID, enabled state, action and name. JSON output
-contains the complete rule objects, using the same fields as rule export. Both
-formats list each name once by priority and ID. When several rules have the same
-name, the first enabled rule is listed, matching the selection used by
-`--force-rule`. If all rules with that name are disabled, the first is listed.
+The text output shows one row per name with the rule's ID, enabled state, action
+and name. When several rules share a name, it lists the first enabled rule by
+priority and ID, matching the selection used by `--force-rule`. If all rules
+with that name are disabled, it lists the first disabled rule by priority and ID.
+
+JSON output includes every rule in priority and ID order, including disabled
+rules and rules with duplicate names. Each rule object uses the same fields as
+rule export.
 
 The command reads the current build's profile database in read-only mode and
 exits, even when Mouzi is already running. It does not initialize or migrate the
