@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
@@ -23,13 +24,16 @@ public sealed class ContextMenuHandler : IShellExtInit, IContextMenu
     private const uint MfString = 0x00000000;
     private const uint MfGrayed = 0x00000001;
     private const uint MfPopup = 0x00000010;
-    private const int RuleListTimeoutMilliseconds = 3000;
+    private const int RuleListTimeoutMilliseconds = 1000;
     private const uint MessageBoxError = 0x00000010;
     private const uint MessageBoxSetForeground = 0x00010000;
 
     // Set a locale such as "de", "fr", or "ja" to test the Explorer strings.
     // Leave this at null to use Mouzi's saved language.
     private const string? MenuLanguageOverride = null;
+
+    private static readonly ConcurrentDictionary<string, IReadOnlyList<string>> CachedRuleNames =
+        new(StringComparer.OrdinalIgnoreCase);
 
     private uint _commandCount;
     private string? _mouziExecutable;
@@ -81,7 +85,7 @@ public sealed class ContextMenuHandler : IShellExtInit, IContextMenu
         }
 
         var ruleNames = LoadEnabledRuleNames(_mouziExecutable);
-        if (!MouziProcessResolver.IsUniqueRunningExecutable(_mouziExecutable))
+        if (ruleNames is null || !MouziProcessResolver.IsUniqueRunningExecutable(_mouziExecutable))
         {
             _commandCount = 0;
             _menuRuleNames = [];
@@ -348,8 +352,27 @@ public sealed class ContextMenuHandler : IShellExtInit, IContextMenu
         "Mouzi",
         MessageBoxError | MessageBoxSetForeground);
 
-    private static IReadOnlyList<string> LoadEnabledRuleNames(string mouziExecutable)
+    private static IReadOnlyList<string>? LoadEnabledRuleNames(string mouziExecutable)
     {
+        // Bound the menu's wait even if starting or terminating the process is slow.
+        var ruleNamesTask = Task.Run(() => RunRuleListCommand(mouziExecutable));
+        if (ruleNamesTask.Wait(RuleListTimeoutMilliseconds)
+            && ruleNamesTask.Result is { TimedOut: false } result)
+        {
+            if (result.RuleNames is { } ruleNames)
+            {
+                CachedRuleNames[mouziExecutable] = ruleNames;
+            }
+
+            return result.RuleNames ?? [];
+        }
+
+        return CachedRuleNames.GetValueOrDefault(mouziExecutable);
+    }
+
+    private static (IReadOnlyList<string>? RuleNames, bool TimedOut) RunRuleListCommand(string mouziExecutable)
+    {
+        var timedOut = false;
         try
         {
             var startInfo = new ProcessStartInfo
@@ -369,34 +392,34 @@ public sealed class ContextMenuHandler : IShellExtInit, IContextMenu
             using var process = Process.Start(startInfo);
             if (process is null)
             {
-                return [];
+                return (null, false);
             }
 
             var outputTask = process.StandardOutput.ReadToEndAsync();
             var errorTask = process.StandardError.ReadToEndAsync();
-            if (!process.WaitForExit(RuleListTimeoutMilliseconds))
+            timedOut = !process.WaitForExit(RuleListTimeoutMilliseconds);
+            if (timedOut)
             {
                 process.Kill(entireProcessTree: true);
-                process.WaitForExit();
-                return [];
+                return (null, true);
             }
 
             var output = outputTask.GetAwaiter().GetResult();
             _ = errorTask.GetAwaiter().GetResult();
-            return process.ExitCode == 0 ? ParseEnabledRuleNames(output) : [];
+            return (process.ExitCode == 0 ? ParseEnabledRuleNames(output) : null, false);
         }
         catch
         {
-            return [];
+            return (null, timedOut);
         }
     }
 
-    private static IReadOnlyList<string> ParseEnabledRuleNames(string output)
+    private static IReadOnlyList<string>? ParseEnabledRuleNames(string output)
     {
         using var document = JsonDocument.Parse(output);
         if (document.RootElement.ValueKind != JsonValueKind.Array)
         {
-            return [];
+            return null;
         }
 
         var names = new List<string>();

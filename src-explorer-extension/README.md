@@ -95,9 +95,12 @@ PowerShell session:
 This removes the current-user menu entry and COM class registration directly
 from the registry and restarts Explorer.
 
-If rule lookup fails or no enabled rules exist, the submenu displays a disabled
-**No active rules available** item in the selected language. Rule lookup
-has a three-second timeout. To debug managed code, launch the Explorer context
-menu and attach Visual Studio to the 64-bit `explorer.exe` process. Shell
-extensions run inside Explorer, so keep this placeholder isolated to a
-development account or VM while iterating.
+Explorer waits up to one second for each rule lookup. The extension keeps the
+last successful list per Mouzi executable path in memory. On timeout, it uses
+that list or omits the submenu if no list has been cached yet. A successful
+empty list replaces the cached list. If lookup returns an error before the
+timeout or the available list is empty, the submenu displays a disabled
+**No active rules available** item in the selected language. To debug managed
+code, open the context menu and attach Visual Studio to the 64-bit `explorer.exe`
+process. Shell extensions run inside Explorer, so keep this placeholder isolated
+to a development account or VM while iterating.
