@@ -55,6 +55,17 @@ pub(crate) fn app_data_dir() -> Option<PathBuf> {
     ProjectDirs::from("cc", "mouzi", app_name).map(|dirs| dirs.data_dir().to_path_buf())
 }
 
+fn app_context() -> tauri::Context<tauri::Wry> {
+    let mut context = tauri::generate_context!();
+    if cfg!(windows) {
+        // The native tray owns the application lifetime. A hidden main window
+        // would keep WebView2 alive even after the last visible window closes.
+        let windows = &mut context.config_mut().app.windows;
+        windows.retain(|window| window.label != "main");
+    }
+    context
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let ignored_files = Arc::new(Mutex::new(HashMap::new()));
@@ -263,6 +274,21 @@ pub fn run() {
             explorer_integration_cmd,
             explorer_integration_status_cmd,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(app_context())
+        .expect("error while building tauri application")
+        .run(|_, event| {
+            // Closing the last window has no exit code. Quit and restart do.
+            if let tauri::RunEvent::ExitRequested { code, api, .. } = event {
+                if cfg!(windows) && code.is_none() {
+                    api.prevent_exit();
+                }
+            }
+        });
+}
+
+#[cfg(all(test, windows))]
+#[test]
+fn windows_tray_starts_without_a_webview() {
+    let context = app_context();
+    assert!(!context.config().app.windows.iter().any(|w| w.create));
 }

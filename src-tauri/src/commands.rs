@@ -582,7 +582,12 @@ pub fn initialize_defaults_cmd() -> Result<(), String> {
 #[tauri::command]
 pub fn close_popup(app: AppHandle) {
     if let Some(window) = app.get_webview_window("popup") {
-        let _ = window.hide();
+        if cfg!(windows) {
+            // The tray recreates the popup on demand, with fresh database state.
+            let _ = window.close();
+        } else {
+            let _ = window.hide();
+        }
     }
 }
 

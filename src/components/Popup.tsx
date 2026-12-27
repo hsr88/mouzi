@@ -22,6 +22,7 @@ import { listen } from "@tauri-apps/api/event";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { UPDATER_DISABLED } from "../build";
+import { checkPopupUpdate } from "../utils/popupUpdate";
 
 function getIconForType(typeName: string) {
   const lower = typeName.toLowerCase();
@@ -117,7 +118,7 @@ export default function Popup() {
 
   useEffect(() => {
     if (!settings?.auto_update_enabled || UPDATER_DISABLED) return;
-    check()
+    checkPopupUpdate(check)
       .then((update) => setAvailableUpdate(update))
       .catch((error) => console.error("[updater] automatic check failed:", error));
   }, [settings?.auto_update_enabled]);
@@ -188,6 +189,7 @@ export default function Popup() {
         </div>
         <button
           onClick={handleQuit}
+          disabled={updateBusy}
           className="p-1.5 rounded-md hover:bg-border transition-colors"
           title={t("popup.quit")}
           aria-label={t("popup.quit")}
@@ -200,7 +202,7 @@ export default function Popup() {
       <div className="p-3 space-y-2">
         <button
           onClick={handleClean}
-          disabled={isLoading}
+          disabled={isLoading || updateBusy}
           className="w-full flex items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2.5 text-sm font-medium text-white hover:bg-primary-hover transition-colors disabled:opacity-60"
         >
           <Sparkles size={15} />
@@ -248,7 +250,7 @@ export default function Popup() {
             </div>
             <button
               onClick={handleSelected}
-              disabled={selectedFiles.size === 0 || isLoading}
+              disabled={selectedFiles.size === 0 || isLoading || updateBusy}
               className="w-full rounded-md border border-primary px-2 py-1.5 text-xs font-medium text-primary hover:bg-primary/10 disabled:opacity-50"
             >
               {t("popup.organizeSelected", { count: selectedFiles.size })}
