@@ -452,14 +452,14 @@ public sealed class ContextMenuHandler : IShellExtInit, IContextMenu
                 continue;
             }
 
-            nameCounts[value] = nameCounts.GetValueOrDefault(value) + 1;
             if (rule.TryGetProperty("enabled", out var enabled) && enabled.ValueKind == JsonValueKind.True)
             {
+                nameCounts[value] = nameCounts.GetValueOrDefault(value) + 1;
                 names.Add(value);
             }
         }
 
-        // Earlier CLI versions reject all duplicate names, including disabled rules.
+        // Hide names shared by multiple enabled rules.
         return names.Where(name => nameCounts[name] == 1).ToArray();
     }
 

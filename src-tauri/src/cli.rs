@@ -51,9 +51,8 @@ pub fn run_if_requested() -> Option<ExitCode> {
     let result = (|| -> Result<(), Box<dyn Error>> {
         let data_dir =
             crate::app_data_dir().ok_or("Could not locate the application data directory")?;
-        let mut rules = load_rules(&db::database_path(&data_dir))?;
-        retain_first_rule_per_name(&mut rules);
-        write_rules(&mut io::stdout().lock(), &rules, json)
+        let rules = load_rules(&db::database_path(&data_dir))?;
+        write_rules(&mut io::stdout().lock(), rules, json)
     })();
 
     Some(match result {
@@ -74,8 +73,8 @@ fn write_help(output: &mut impl Write) -> io::Result<()> {
   mouzi --help
       Show this help and exit.
   {LIST_USAGE}
-      List saved rules. --json writes the rules as JSON.
-      Duplicate names are listed once, preferring the first enabled rule by priority and ID.
+      List saved rules. --json writes every rule as JSON, including duplicate names.
+      The text list shows each name once, preferring the first enabled rule by priority and ID.
   {FORCE_USAGE}
       Apply one named rule directly, skipping its filename regex and file type filter.
       If names are duplicated, the first enabled rule by priority and ID is used.
@@ -215,11 +214,16 @@ fn parse_force_rule(args: &[OsString]) -> Result<(&str, Vec<PathBuf>), Box<dyn E
     Ok((name, paths))
 }
 
-fn write_rules(output: &mut impl Write, rules: &[Rule], json: bool) -> Result<(), Box<dyn Error>> {
+fn write_rules(
+    output: &mut impl Write,
+    mut rules: Vec<Rule>,
+    json: bool,
+) -> Result<(), Box<dyn Error>> {
     if json {
-        serde_json::to_writer_pretty(&mut *output, rules)?;
+        serde_json::to_writer_pretty(&mut *output, &rules)?;
         writeln!(output)?;
     } else {
+        retain_first_rule_per_name(&mut rules);
         writeln!(output, "ID\tENABLED\tACTION\tNAME")?;
         for rule in rules {
             let id = rule
@@ -352,7 +356,7 @@ mod tests {
     }
 
     #[test]
-    fn list_reports_one_rule_per_name_and_prefers_enabled_rules() {
+    fn list_preserves_duplicate_names_in_json_and_deduplicates_text() {
         let mut disabled = example_rule();
         disabled.name = "Invoices".into();
         let mut first = disabled.clone();
@@ -368,7 +372,7 @@ mod tests {
         disabled_only.name = "Disabled only".into();
         let mut disabled_duplicate = disabled_only.clone();
         disabled_duplicate.id = Some(17);
-        let mut rules = vec![
+        let rules = vec![
             disabled,
             first,
             duplicate,
@@ -376,17 +380,31 @@ mod tests {
             disabled_only,
             disabled_duplicate,
         ];
-        retain_first_rule_per_name(&mut rules);
+        let mut output = Vec::new();
+        write_rules(&mut output, rules.clone(), true).unwrap();
+        let json_rules: Vec<Rule> = serde_json::from_slice(&output).unwrap();
         assert_eq!(
-            rules.iter().map(|rule| rule.id).collect::<Vec<_>>(),
-            vec![Some(13), Some(15), Some(16)]
+            json_rules.iter().map(|rule| rule.id).collect::<Vec<_>>(),
+            vec![Some(12), Some(13), Some(14), Some(15), Some(16), Some(17)]
+        );
+
+        output.clear();
+        write_rules(&mut output, rules, false).unwrap();
+        let text = String::from_utf8(output).unwrap();
+        assert_eq!(
+            text.lines().skip(1).collect::<Vec<_>>(),
+            [
+                "13\ttrue\tmove\tInvoices",
+                "15\ttrue\tmove\tinvoices",
+                "16\tfalse\tmove\tDisabled only",
+            ]
         );
     }
 
     #[test]
     fn json_is_valid_and_preserves_rule_fields_and_unicode() {
         let mut output = Vec::new();
-        write_rules(&mut output, &[example_rule()], true).unwrap();
+        write_rules(&mut output, vec![example_rule()], true).unwrap();
         let value: serde_json::Value = serde_json::from_slice(&output).unwrap();
         assert_eq!(value[0]["id"], 12);
         assert_eq!(value[0]["enabled"], false);
@@ -400,14 +418,14 @@ mod tests {
     #[test]
     fn text_keeps_one_line_per_rule_and_empty_json_is_an_array() {
         let mut output = Vec::new();
-        write_rules(&mut output, &[example_rule()], false).unwrap();
+        write_rules(&mut output, vec![example_rule()], false).unwrap();
         let text = String::from_utf8(output).unwrap();
         assert_eq!(text.lines().count(), 2);
         assert!(text.contains("12\tfalse\tmove\t"));
         assert!(text.contains("\\nGröße"));
 
         let mut output = Vec::new();
-        write_rules(&mut output, &[], true).unwrap();
+        write_rules(&mut output, Vec::new(), true).unwrap();
         assert_eq!(String::from_utf8(output).unwrap(), "[]\n");
     }
 }
