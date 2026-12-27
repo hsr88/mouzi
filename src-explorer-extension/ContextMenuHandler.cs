@@ -357,7 +357,7 @@ public sealed class ContextMenuHandler : IShellExtInit, IContextMenu
     {
         var lookupId = Interlocked.Increment(ref _nextRuleLookupId);
         // Bound the menu's wait even if starting or terminating the process is slow.
-        var ruleNamesTask = Task.Run(() => RunRuleListCommand(mouziExecutable, lookupId));
+        var ruleNamesTask = Task.Run(() => RunRuleListCommandAsync(mouziExecutable, lookupId));
         if (ruleNamesTask.Wait(RuleListTimeoutMilliseconds)
             && ruleNamesTask.Result is { TimedOut: false } result)
         {
@@ -367,7 +367,7 @@ public sealed class ContextMenuHandler : IShellExtInit, IContextMenu
         return CachedRuleNames.TryGetValue(mouziExecutable, out var cached) ? cached.RuleNames : null;
     }
 
-    private static (IReadOnlyList<string>? RuleNames, bool TimedOut) RunRuleListCommand(
+    private static async Task<(IReadOnlyList<string>? RuleNames, bool TimedOut)> RunRuleListCommandAsync(
         string mouziExecutable, long lookupId)
     {
         var timedOut = false;
@@ -393,27 +393,35 @@ public sealed class ContextMenuHandler : IShellExtInit, IContextMenu
                 return (null, false);
             }
 
-            var outputTask = process.StandardOutput.ReadToEndAsync();
-            var errorTask = process.StandardError.ReadToEndAsync();
-            timedOut = !process.WaitForExit(RuleListTimeoutMilliseconds);
-            if (timedOut)
+            MouziProcessResolver.TrackRuleListProcess(process);
+            try
             {
-                process.Kill(entireProcessTree: true);
-                return (null, true);
-            }
+                var outputTask = process.StandardOutput.ReadToEndAsync();
+                var errorTask = process.StandardError.ReadToEndAsync();
+                timedOut = !process.WaitForExit(RuleListTimeoutMilliseconds);
+                if (timedOut)
+                {
+                    process.Kill(entireProcessTree: true);
+                    return (null, true);
+                }
 
-            var output = outputTask.GetAwaiter().GetResult();
-            _ = errorTask.GetAwaiter().GetResult();
-            var ruleNames = process.ExitCode == 0 ? ParseEnabledRuleNames(output) : null;
-            if (ruleNames is not null)
+                var output = await outputTask.ConfigureAwait(false);
+                _ = await errorTask.ConfigureAwait(false);
+                var ruleNames = process.ExitCode == 0 ? ParseEnabledRuleNames(output) : null;
+                if (ruleNames is not null)
+                {
+                    var completedLookup = (lookupId, ruleNames);
+                    // An older lookup can finish after a newer one has updated the cache.
+                    CachedRuleNames.AddOrUpdate(mouziExecutable, completedLookup,
+                        (_, cached) => cached.LookupId < lookupId ? completedLookup : cached);
+                }
+
+                return (ruleNames, false);
+            }
+            finally
             {
-                var completedLookup = (lookupId, ruleNames);
-                // An older lookup can finish after a newer one has updated the cache.
-                CachedRuleNames.AddOrUpdate(mouziExecutable, completedLookup,
-                    (_, cached) => cached.LookupId < lookupId ? completedLookup : cached);
+                await MouziProcessResolver.WaitForRuleListProcessExitAsync(process).ConfigureAwait(false);
             }
-
-            return (ruleNames, false);
         }
         catch
         {

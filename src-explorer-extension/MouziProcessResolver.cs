@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
 
@@ -6,6 +7,22 @@ namespace Mouzi.ExplorerExtension;
 internal static class MouziProcessResolver
 {
     private static readonly Version MinimumMouziVersion = new(0, 3, 0);
+    private static readonly ConcurrentDictionary<int, Process> RuleListProcesses = new();
+
+    internal static void TrackRuleListProcess(Process process) => RuleListProcesses[process.Id] = process;
+
+    internal static async Task WaitForRuleListProcessExitAsync(Process process)
+    {
+        var entry = KeyValuePair.Create(process.Id, process);
+        try
+        {
+            await process.WaitForExitAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            RuleListProcesses.TryRemove(entry);
+        }
+    }
 
     internal static string? FindUniqueRunningExecutable()
     {
@@ -34,7 +51,7 @@ internal static class MouziProcessResolver
         {
             try
             {
-                if (process.SessionId != sessionId || process.HasExited)
+                if (RuleListProcesses.ContainsKey(process.Id) || process.SessionId != sessionId || process.HasExited)
                 {
                     continue;
                 }
