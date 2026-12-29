@@ -40,7 +40,7 @@ Function MouziExplorerPageShow
   ${EndIf}
 
   ${If} $MouziExplorerChoice == ""
-    StrCpy $MouziExplorerChoice 1
+    StrCpy $MouziExplorerChoice 0
   ${EndIf}
 
   StrCpy $MouziExplorerInteractive "-Interactive"
