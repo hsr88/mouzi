@@ -3,6 +3,7 @@
 !include /CHARSET=UTF8 "${__FILEDIR__}\installer-explorer-languages.nsh"
 
 !define MOUZI_EXPLORER_STATE "Software\cc.mouzi.app\Installer"
+!define MOUZI_EXPLORER_REGISTRATION "Software\Classes\CLSID\{e49e4d44-6f7a-4c62-9aa4-91ad154f4156}\InprocServer32"
 !define MOUZI_EXPLORER_SOURCE "${__FILEDIR__}\..\src-explorer-extension"
 !define MOUZI_EXPLORER_RELEASE "${MOUZI_EXPLORER_SOURCE}\bin\Release\net10.0-windows\win-x64"
 
@@ -148,18 +149,30 @@ FunctionEnd
   ; Tauri's updater can invoke the previous uninstaller with /UPDATE. Leave
   ; the active registration and saved choice in place until the new install.
   ${If} $UpdateMode != 1
-    StrCpy $MouziExplorerInteractive ""
-    ${If} $PassiveMode != 1
-    ${AndIfNot} ${Silent}
-      StrCpy $MouziExplorerInteractive "-Interactive"
-    ${EndIf}
-    !insertmacro MouziExplorerExtract no
-    !insertmacro MouziExplorerRun Remove ""
-    ${If} $MouziExplorerResult != 0
-    ${AndIf} $MouziExplorerResult != 10
-      Abort "Could not unregister the Explorer extension."
-    ${EndIf}
     SetRegView 64
+    ; The saved checkbox choice can also be present after a failed install.
+    ReadRegStr $0 HKCU "${MOUZI_EXPLORER_REGISTRATION}" ""
+    ClearErrors
+    StrCpy $1 "$INSTDIR\explorer-extension\"
+    StrLen $2 $1
+    StrCpy $0 $0 $2
+
+    StrCpy $MouziExplorerResult 0
+    ${If} ${FileExists} "$1*.*"
+    ${OrIf} $0 == $1
+      StrCpy $MouziExplorerInteractive ""
+      ${If} $PassiveMode != 1
+      ${AndIfNot} ${Silent}
+        StrCpy $MouziExplorerInteractive "-Interactive"
+      ${EndIf}
+      !insertmacro MouziExplorerExtract no
+      !insertmacro MouziExplorerRun Remove ""
+      ${If} $MouziExplorerResult != 0
+      ${AndIf} $MouziExplorerResult != 10
+        Abort "Could not unregister the Explorer extension."
+      ${EndIf}
+    ${EndIf}
+
     DeleteRegValue HKCU "${MOUZI_EXPLORER_STATE}" "ExplorerExtension"
     DeleteRegKey /ifempty HKCU "${MOUZI_EXPLORER_STATE}"
     !insertmacro MouziExplorerOfferRestart
