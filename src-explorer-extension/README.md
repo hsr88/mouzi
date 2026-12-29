@@ -3,8 +3,9 @@
 This is a minimal 64-bit COM context-menu handler for Windows Explorer. It adds
 an **Apply Mouzi rule** submenu to the classic file context menu and populates
 it with enabled rule names returned by the running
-`mouzi.exe --list-rules --json`. A name appears in the menu if exactly one rule
-with that name is enabled. Disabled rules do not affect this check.
+`mouzi.exe --list-rules --json`. A name must identify exactly one enabled rule.
+Rules that send files to the Recycle Bin (`delete`) are omitted. Enabled trash
+rules still count when checking for duplicate names.
 This requires a Mouzi build whose JSON output includes all rules.
 Selecting a rule passes the selected files to
 that same executable as a temporary UTF-8 JSON file through

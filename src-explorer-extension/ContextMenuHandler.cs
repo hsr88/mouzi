@@ -454,8 +454,15 @@ public sealed class ContextMenuHandler : IShellExtInit, IContextMenu
 
             if (rule.TryGetProperty("enabled", out var enabled) && enabled.ValueKind == JsonValueKind.True)
             {
+                // A hidden trash rule can still share the name used by --force-rule.
                 nameCounts[value] = nameCounts.GetValueOrDefault(value) + 1;
-                names.Add(value);
+                var targetsTrash = rule.TryGetProperty("action", out var action)
+                    && action.ValueKind == JsonValueKind.String
+                    && action.ValueEquals("delete");
+                if (!targetsTrash)
+                {
+                    names.Add(value);
+                }
             }
         }
 
