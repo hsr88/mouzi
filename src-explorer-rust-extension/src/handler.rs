@@ -1,7 +1,7 @@
 //! Explorer supplies the file selection and menu handles. The handler keeps the
 //! rule names shown in each menu so a click uses the name the user selected.
 
-use crate::{com_result, mouzi, strings::Strings, wide};
+use crate::{com_result, mouzi, progress::invocation_work_area, strings::Strings, wide};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -13,8 +13,8 @@ use windows::Win32::System::Ole::{CF_HDROP, ReleaseStgMedium};
 use windows::Win32::System::Registry::HKEY;
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{
-    CMF_DEFAULTONLY, CMINVOKECOMMANDINFO, DragQueryFileW, HDROP, IContextMenu, IContextMenu_Impl,
-    IShellExtInit, IShellExtInit_Impl,
+    CMF_DEFAULTONLY, CMIC_MASK_PTINVOKE, CMINVOKECOMMANDINFO, CMINVOKECOMMANDINFOEX,
+    DragQueryFileW, HDROP, IContextMenu, IContextMenu_Impl, IShellExtInit, IShellExtInit_Impl,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, DestroyMenu, HMENU, InsertMenuW, MF_BYPOSITION, MF_GRAYED,
@@ -94,6 +94,15 @@ impl IContextMenu_Impl for ContextMenu_Impl {
             let strings = menu.strings;
             let paths = Arc::clone(&state.paths);
             drop(state);
+            // SAFETY: The base header covers hwnd and fMask. The extended size
+            // and the point flag indicate when Explorer supplied ptInvoke.
+            let (owner, point) = unsafe {
+                let point = ((*info).cbSize >= size_of::<CMINVOKECOMMANDINFOEX>() as u32
+                    && (*info).fMask & CMIC_MASK_PTINVOKE != 0)
+                    .then(|| (*info.cast::<CMINVOKECOMMANDINFOEX>()).ptInvoke);
+                ((*info).hwnd, point)
+            };
+            let work_area = invocation_work_area(owner, point);
             // If Mouzi closed or another installation appeared, the old menu no
             // longer identifies a unique running installation. A valid action
             // runs with owned data on a worker so Explorer can return at once.
@@ -101,7 +110,7 @@ impl IContextMenu_Impl for ContextMenu_Impl {
                 thread::Builder::new()
                     .name("Mouzi apply rule".into())
                     .spawn(move || {
-                        mouzi::apply_rule(&executable, &rule, &paths, strings);
+                        mouzi::apply_rule(&executable, &rule, &paths, strings, work_area);
                     })
                     .map_err(|_| E_FAIL)?;
             }

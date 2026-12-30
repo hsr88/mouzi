@@ -137,9 +137,11 @@ try {
             if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "DLL not found at '$DllPath'." }
             $newDirectory = Join-Path $root "mouzi-rust-$Version-$([Guid]::NewGuid().ToString('N'))"
             $newServer = Join-Path $newDirectory $dllName
-            [IO.Directory]::CreateDirectory($newDirectory) | Out-Null
-            Copy-Item -LiteralPath $source -Destination $newServer
+            $registrationStarted = $false
             try {
+                [IO.Directory]::CreateDirectory($newDirectory) | Out-Null
+                Copy-Item -LiteralPath $source -Destination $newServer
+                $registrationStarted = $true
                 Set-RegistryValue $classKey '' $className
                 Set-RegistryValue "$classKey\ProgID" '' $className
                 Set-RegistryValue $serverKey 'ThreadingModel' 'Both'
@@ -147,11 +149,30 @@ try {
                 Set-RegistryValue $menuKey '' $classId
             }
             catch {
-                if ($oldServer) { Set-RegistryValue $serverKey '' $oldServer }
-                else { $registry.DeleteSubKeyTree($classKey, $false) }
-                if ($oldMenu) { Set-RegistryValue $menuKey '' $oldMenu }
-                else { $registry.DeleteSubKeyTree($menuKey, $false) }
-                throw
+                $installError = $_
+                if ($registrationStarted) {
+                    try {
+                        if ($oldServer) { Set-RegistryValue $serverKey '' $oldServer }
+                        else { $registry.DeleteSubKeyTree($classKey, $false) }
+                        if ($oldMenu) { Set-RegistryValue $menuKey '' $oldMenu }
+                        else { $registry.DeleteSubKeyTree($menuKey, $false) }
+                    }
+                    catch { Write-Warning "Could not restore the previous Explorer registration: $_" }
+                }
+                try {
+                    # Preserve the DLL if a failed rollback left it registered.
+                    if ((-not $registrationStarted -or (Get-RegistryValue $serverKey) -ne $newServer) -and
+                        (Test-Path -LiteralPath $newDirectory -PathType Container)) {
+                        if (Test-Path -LiteralPath $newServer -PathType Leaf) {
+                            Remove-Item -LiteralPath $newServer -Force
+                        }
+                        if (-not (Get-ChildItem -LiteralPath $newDirectory -Force)) {
+                            Remove-Item -LiteralPath $newDirectory
+                        }
+                    }
+                }
+                catch { Write-Warning "Could not remove the failed installation at '$newDirectory': $_" }
+                throw $installError
             }
             Notify-Explorer
             if ($RestartExplorer) { Stop-AndRestartExplorer }

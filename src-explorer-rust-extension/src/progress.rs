@@ -2,8 +2,12 @@ use crate::wide;
 use std::io;
 use std::sync::{OnceLock, mpsc};
 use std::thread::{self, JoinHandle};
-use windows::Win32::Foundation::{HINSTANCE, HMODULE, HWND, LPARAM, LRESULT, RECT, WPARAM};
-use windows::Win32::Graphics::Gdi::{COLOR_BTNFACE, DEFAULT_GUI_FONT, GetStockObject, HBRUSH};
+use windows::Win32::Foundation::{HINSTANCE, HMODULE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Graphics::Gdi::{
+    COLOR_BTNFACE, DEFAULT_GUI_FONT, GetMonitorInfoW, GetStockObject, HBRUSH,
+    MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTONULL, MONITORINFO, MonitorFromPoint,
+    MonitorFromWindow,
+};
 use windows::Win32::System::LibraryLoader::{
     GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
     GetModuleHandleExW,
@@ -19,8 +23,32 @@ use windows::core::{PCWSTR, w};
 const WINDOW_CLASS: PCWSTR = w!("MouziRustRuleProgress");
 const FINISH: u32 = WM_APP + 1;
 const PROGRESS_ID: usize = 1;
+const SS_NOPREFIX: WINDOW_STYLE = WINDOW_STYLE(0x0080);
 static WINDOW_CLASS_REGISTERED: OnceLock<()> = OnceLock::new();
 static REGISTER_WINDOW: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Capture the monitor before the rule is handed to the worker. The invocation
+/// point also identifies the correct monitor when the window spans displays.
+pub(crate) fn invocation_work_area(owner: HWND, point: Option<POINT>) -> Option<RECT> {
+    let mut monitor = unsafe {
+        match point {
+            Some(point) => MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST),
+            None => MonitorFromWindow(owner, MONITOR_DEFAULTTONULL),
+        }
+    };
+    if monitor.is_invalid() {
+        let mut cursor = POINT::default();
+        unsafe { GetCursorPos(&mut cursor).ok()? };
+        monitor = unsafe { MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST) };
+    }
+    let mut info = MONITORINFO {
+        cbSize: size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    unsafe { GetMonitorInfoW(monitor, &mut info) }
+        .as_bool()
+        .then_some(info.rcWork)
+}
 
 /// An indeterminate progress window for one rule invocation. Its UI thread
 /// keeps it responsive while the rule worker waits for Mouzi to finish.
@@ -31,14 +59,14 @@ pub(crate) struct ProgressWindow {
 }
 
 impl ProgressWindow {
-    pub(crate) fn show(message: String) -> io::Result<Self> {
+    pub(crate) fn show(message: String, work_area: Option<RECT>) -> io::Result<Self> {
         // Wait for the UI thread to report window creation before starting Mouzi,
         // so an operation that finishes quickly can still close its own window.
         let (ready, shown) = mpsc::sync_channel(0);
         let thread = thread::Builder::new()
             .name("Mouzi rule progress".into())
             .spawn(move || {
-                let window = create_window(&message);
+                let window = create_window(&message, work_area);
                 match window {
                     Ok(window) => {
                         let _ = unsafe { ShowWindow(window, SW_SHOWNOACTIVATE) };
@@ -96,7 +124,7 @@ impl Drop for ProgressWindow {
     }
 }
 
-fn create_window(message: &str) -> windows::core::Result<HWND> {
+fn create_window(message: &str, work_area: Option<RECT>) -> windows::core::Result<HWND> {
     let mut module = HMODULE::default();
     // SAFETY: FROM_ADDRESS interprets this parameter as the address of the
     // window procedure inside our module. The call borrows the module handle.
@@ -138,16 +166,22 @@ fn create_window(message: &str) -> windows::core::Result<HWND> {
         bottom: 108,
         ..Default::default()
     };
-    let mut workarea = RECT::default();
-    unsafe {
-        AdjustWindowRectEx(&mut bounds, style, false, extended)?;
-        SystemParametersInfoW(
-            SPI_GETWORKAREA,
-            0,
-            Some((&mut workarea as *mut RECT).cast()),
-            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
-        )?;
-    }
+    unsafe { AdjustWindowRectEx(&mut bounds, style, false, extended)? };
+    let work_area = match work_area {
+        Some(area) => area,
+        None => {
+            let mut primary = RECT::default();
+            unsafe {
+                SystemParametersInfoW(
+                    SPI_GETWORKAREA,
+                    0,
+                    Some((&mut primary as *mut RECT).cast()),
+                    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+                )?;
+            }
+            primary
+        }
+    };
     let width = bounds.right - bounds.left;
     let height = bounds.bottom - bounds.top;
     let window = unsafe {
@@ -156,8 +190,8 @@ fn create_window(message: &str) -> windows::core::Result<HWND> {
             WINDOW_CLASS,
             w!("Mouzi"),
             style,
-            (workarea.left + workarea.right - width) / 2,
-            (workarea.top + workarea.bottom - height) / 2,
+            work_area.left + (work_area.right - work_area.left - width).max(0) / 2,
+            work_area.top + (work_area.bottom - work_area.top - height).max(0) / 2,
             width,
             height,
             None,
@@ -184,7 +218,7 @@ fn populate_window(window: HWND, instance: HINSTANCE, message: &str) -> windows:
             WINDOW_EX_STYLE(0),
             w!("STATIC"),
             PCWSTR(message.as_ptr()),
-            WS_CHILD | WS_VISIBLE | SS_ENDELLIPSIS,
+            WS_CHILD | WS_VISIBLE | SS_ENDELLIPSIS | SS_NOPREFIX,
             18,
             22,
             444,
@@ -270,7 +304,24 @@ mod tests {
 
     #[test]
     fn win32_progress_window_can_be_created_and_closed() {
-        let window = create_window("Applying a test rule…").unwrap();
+        let area = invocation_work_area(HWND::default(), Some(POINT { x: 0, y: 0 })).unwrap();
+        let window = create_window("Applying Photos & Videos…", Some(area)).unwrap();
+        let label =
+            unsafe { FindWindowExW(Some(window), None, w!("STATIC"), PCWSTR::null()) }.unwrap();
+        assert_ne!(
+            unsafe { GetWindowLongW(label, GWL_STYLE) } as u32 & SS_NOPREFIX.0,
+            0
+        );
+        let mut bounds = RECT::default();
+        unsafe { GetWindowRect(window, &mut bounds).unwrap() };
+        assert_eq!(
+            bounds.left,
+            area.left + (area.right - area.left - (bounds.right - bounds.left)).max(0) / 2
+        );
+        assert_eq!(
+            bounds.top,
+            area.top + (area.bottom - area.top - (bounds.bottom - bounds.top)).max(0) / 2
+        );
         assert!(unsafe { GetDlgItem(Some(window), PROGRESS_ID as i32) }.is_ok());
         assert!(!unsafe { IsWindowVisible(window) }.as_bool());
         unsafe { DestroyWindow(window).unwrap() };

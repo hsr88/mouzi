@@ -180,7 +180,8 @@ fn running_mouzi_supplies_the_classic_menu() {
     let submenu = unsafe { GetSubMenu(popup, 0) };
     assert!(!submenu.is_invalid());
     let first_state = unsafe { GetMenuState(submenu, 0, MF_BYPOSITION) };
-    let mut label = [0; 1024];
+    let label_length = unsafe { GetMenuStringW(submenu, 0, None, MF_BYPOSITION) };
+    let mut label = vec![0; label_length as usize + 1];
     let length = unsafe { GetMenuStringW(submenu, 0, Some(&mut label), MF_BYPOSITION) };
     unsafe { DestroyMenu(popup).unwrap() };
     assert_eq!(command_count.0, rules.len().clamp(1, 200) as i32);

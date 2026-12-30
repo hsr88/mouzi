@@ -30,8 +30,8 @@ the C runtime statically and uses the Win32 APIs supplied by Windows 10 and 11.
   Failure messages come from the exit code and stderr. Success closes the
   window without a completion dialog.
 
-The [Explorer plan](../docs/explorer-rule-plan.md) describes proposals for
-`--add-rule` and modern Windows 11 menu integration.
+The [CLI documentation](../README.md#list-rules-from-the-command-line) describes
+the rule list used to populate the menu.
 
 ## Build and try it
 

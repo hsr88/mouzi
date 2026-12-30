@@ -19,7 +19,7 @@ use std::sync::{Arc, LazyLock, Mutex, mpsc};
 use std::thread;
 use std::time::Duration;
 use windows::Win32::Foundation::{
-    ERROR_INVALID_PARAMETER, ERROR_NO_MORE_FILES, HANDLE, WAIT_OBJECT_0, WAIT_TIMEOUT,
+    ERROR_INVALID_PARAMETER, ERROR_NO_MORE_FILES, HANDLE, RECT, WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
 use windows::Win32::Globalization::{CSTR_EQUAL, CompareStringOrdinal};
 use windows::Win32::Storage::FileSystem::{
@@ -423,13 +423,22 @@ fn parse_enabled_rule_names(output: &[u8]) -> io::Result<Vec<String>> {
         .collect())
 }
 
-pub(crate) fn apply_rule(executable: &Path, rule: &str, paths: &[String], strings: Strings) {
+pub(crate) fn apply_rule(
+    executable: &Path,
+    rule: &str,
+    paths: &[String],
+    strings: Strings,
+    work_area: Option<RECT>,
+) {
     // Mouzi can close or a second installation can start before this worker runs.
     if paths.is_empty() || !is_unique_executable(executable) {
         return;
     }
     let selected = paths.len().to_string();
-    let progress = ProgressWindow::show(strings.format("applyingRule", &[rule, &selected]));
+    let progress = ProgressWindow::show(
+        strings.format("applyingRule", &[rule, &selected]),
+        work_area,
+    );
     let result = progress
         .as_ref()
         .map_err(|err| io::Error::other(err.to_string()))
