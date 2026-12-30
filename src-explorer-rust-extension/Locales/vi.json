@@ -1,0 +1,8 @@
+{
+  "applyRuleMenu": "Áp dụng quy tắc Mouzi",
+  "noActiveRules": "Không có quy tắc đang hoạt động",
+  "applyingRule": "Đang áp dụng quy tắc “{0}” cho các mục đã chọn ({1})…",
+  "filesFailed": "Không áp dụng được quy tắc “{0}” ({1} trong số {2} tệp đã chọn).",
+  "ruleFailed": "Mouzi không thể áp dụng quy tắc “{0}”.",
+  "couldNotStart": "Không thể khởi động Mouzi."
+}

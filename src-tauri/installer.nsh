@@ -3,9 +3,10 @@
 !include /CHARSET=UTF8 "${__FILEDIR__}\installer-explorer-languages.nsh"
 
 !define MOUZI_EXPLORER_STATE "Software\cc.mouzi.app\Installer"
-!define MOUZI_EXPLORER_REGISTRATION "Software\Classes\CLSID\{e49e4d44-6f7a-4c62-9aa4-91ad154f4156}\InprocServer32"
-!define MOUZI_EXPLORER_SOURCE "${__FILEDIR__}\..\src-explorer-extension"
-!define MOUZI_EXPLORER_RELEASE "${MOUZI_EXPLORER_SOURCE}\bin\Release\net10.0-windows\win-x64"
+!define MOUZI_EXPLORER_REGISTRATION "Software\Classes\CLSID\{9fe0c3fa-54b6-4c57-a318-e58f5330e335}\InprocServer32"
+!define MOUZI_EXPLORER_SOURCE "${__FILEDIR__}\..\src-explorer-rust-extension"
+!define MOUZI_EXPLORER_RELEASE "${MOUZI_EXPLORER_SOURCE}\target\x86_64-pc-windows-msvc\release"
+!define MOUZI_EXPLORER_DLL "mouzi_explorer_rust_extension.dll"
 
 Var MouziExplorerChoice
 Var MouziExplorerCheckbox
@@ -44,7 +45,7 @@ Function MouziExplorerPageShow
     StrCpy $MouziExplorerChoice 0
   ${EndIf}
 
-  StrCpy $MouziExplorerInteractive "-Interactive"
+  StrCpy $MouziExplorerInteractive 1
   !insertmacro MUI_HEADER_TEXT "$(MouziExplorerTitle)" "$(MouziExplorerSubtitle)"
   nsDialogs::Create 1018
   Pop $0
@@ -73,10 +74,7 @@ FunctionEnd
   File "${MOUZI_EXPLORER_SOURCE}\install.ps1"
   File "${MOUZI_EXPLORER_SOURCE}\explorer-shell.ps1"
   !if "${IncludeReleaseFiles}" == "yes"
-    File "${MOUZI_EXPLORER_RELEASE}\Mouzi.ExplorerExtension.comhost.dll"
-    File "${MOUZI_EXPLORER_RELEASE}\Mouzi.ExplorerExtension.dll"
-    File "${MOUZI_EXPLORER_RELEASE}\Mouzi.ExplorerExtension.deps.json"
-    File "${MOUZI_EXPLORER_RELEASE}\Mouzi.ExplorerExtension.runtimeconfig.json"
+    File "${MOUZI_EXPLORER_RELEASE}\${MOUZI_EXPLORER_DLL}"
   !endif
   SetOutPath "$MouziExplorerOutDir"
   StrCpy $MouziExplorerPowerShell "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
@@ -85,7 +83,7 @@ FunctionEnd
 !macroend
 
 !macro MouziExplorerRun Action ExtraArguments
-  nsExec::ExecToStack '"$MouziExplorerPowerShell" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\MouziExplorer\install.ps1" -Action ${Action} -InstallDirectory "$INSTDIR" ${ExtraArguments}'
+  nsExec::ExecToStack '"$MouziExplorerPowerShell" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\MouziExplorer\install.ps1" -Action ${Action} -FromInstaller -InstallDirectory "$INSTDIR" ${ExtraArguments}'
   Pop $MouziExplorerResult
   Pop $MouziExplorerOutput
   DetailPrint "$MouziExplorerOutput"
@@ -93,7 +91,7 @@ FunctionEnd
 
 !macro MouziExplorerOfferRestart
   ${If} $MouziExplorerResult == 10
-  ${AndIf} $MouziExplorerInteractive == "-Interactive"
+  ${AndIf} $MouziExplorerInteractive == 1
     MessageBox MB_YESNO|MB_ICONQUESTION "Restart Windows Explorer now to unload the previous Mouzi extension? Open Explorer windows will close." /SD IDNO IDNO mouzi_explorer_restart_done
     !insertmacro MouziExplorerRun Restart ""
     ${If} $MouziExplorerResult != 0
@@ -122,22 +120,17 @@ FunctionEnd
   ${If} $MouziExplorerChoice == 1
     DetailPrint "Installing the Explorer extension..."
     !insertmacro MouziExplorerExtract yes
-    !insertmacro MouziExplorerRun Install '-Version "${VERSION}" $MouziExplorerInteractive'
+    !insertmacro MouziExplorerRun Install '-Version "${VERSION}" -DllPath "$PLUGINSDIR\MouziExplorer\${MOUZI_EXPLORER_DLL}"'
   ${Else}
     !insertmacro MouziExplorerExtract no
     !insertmacro MouziExplorerRun Remove ""
   ${EndIf}
   WriteRegDWORD HKCU "${MOUZI_EXPLORER_STATE}" "ExplorerExtension" $MouziExplorerChoice
 
-  ${If} $MouziExplorerResult == 20
-    DetailPrint ".NET 10 Desktop Runtime is unavailable; the Explorer extension could not be installed."
-    ${If} $MouziExplorerInteractive == "-Interactive"
-      MessageBox MB_OK|MB_ICONEXCLAMATION "Mouzi was installed. To install the Explorer extension, install the .NET 10 Desktop Runtime (x64) and run this installer again." /SD IDOK
-    ${EndIf}
-  ${ElseIf} $MouziExplorerResult != 0
+  ${If} $MouziExplorerResult != 0
   ${AndIf} $MouziExplorerResult != 10
     DetailPrint "The Explorer extension could not be configured."
-    ${If} $MouziExplorerInteractive == "-Interactive"
+    ${If} $MouziExplorerInteractive == 1
       MessageBox MB_OK|MB_ICONEXCLAMATION "Mouzi was installed, but the Explorer extension could not be configured. Please run the installer again to retry." /SD IDOK
     ${EndIf}
   ${EndIf}
@@ -163,7 +156,7 @@ FunctionEnd
       StrCpy $MouziExplorerInteractive ""
       ${If} $PassiveMode != 1
       ${AndIfNot} ${Silent}
-        StrCpy $MouziExplorerInteractive "-Interactive"
+        StrCpy $MouziExplorerInteractive 1
       ${EndIf}
       !insertmacro MouziExplorerExtract no
       !insertmacro MouziExplorerRun Remove ""

@@ -1,0 +1,8 @@
+{
+  "applyRuleMenu": "应用 Mouzi 规则",
+  "noActiveRules": "没有可用的启用规则",
+  "applyingRule": "正在将规则“{0}”应用于所选的 {1} 个文件…",
+  "filesFailed": "规则“{0}”应用失败（{2} 个所选文件中有 {1} 个失败）。",
+  "ruleFailed": "Mouzi 无法应用规则“{0}”。",
+  "couldNotStart": "无法启动 Mouzi。"
+}

@@ -4,8 +4,9 @@ param(
     [ValidateSet('Install', 'Remove', 'Restart')]
     [string]$Action,
     [string]$InstallDirectory = (Join-Path $env:LOCALAPPDATA 'MouziExplorerRust'),
-    [string]$DllPath = (Join-Path $PSScriptRoot 'target\x86_64-pc-windows-msvc\release\mouzi_explorer_rust_extension.dll'),
+    [string]$DllPath,
     [string]$Version = '0.1.0',
+    [switch]$FromInstaller,
     [switch]$RestartExplorer
 )
 
@@ -15,6 +16,7 @@ if ($env:OS -ne 'Windows_NT' -or -not [Environment]::Is64BitProcess) {
 }
 
 $root = [IO.Path]::GetFullPath($InstallDirectory)
+if ($FromInstaller) { $root = Join-Path $root 'explorer-extension' }
 $rootPrefix = $root.TrimEnd('\') + '\'
 $dllName = 'mouzi_explorer_rust_extension.dll'
 $classId = '{9fe0c3fa-54b6-4c57-a318-e58f5330e335}'
@@ -59,7 +61,7 @@ public static class MouziRustShellNotification {
 }
 
 function Stop-AndRestartExplorer {
-    . (Join-Path $PSScriptRoot '..\src-explorer-extension\explorer-shell.ps1')
+    . (Join-Path $PSScriptRoot 'explorer-shell.ps1')
     $sessionId = [Diagnostics.Process]::GetCurrentProcess().SessionId
     $explorer = Get-SessionExplorer -SessionId $sessionId
     if ($explorer) {
@@ -78,13 +80,27 @@ function Register-DeferredCleanup {
         Write-Warning 'Cleanup path exceeds the RunOnce command limit. A later installation can retry cleanup.'
         return
     }
-    @'
+    $script = @'
 $ErrorActionPreference = 'Stop'
 $assembly = Join-Path $PSScriptRoot 'mouzi_explorer_rust_extension.dll'
 if (Test-Path -LiteralPath $assembly -PathType Leaf) { Remove-Item -LiteralPath $assembly -Force }
 Remove-Item -LiteralPath $PSCommandPath -Force
 if (-not (Get-ChildItem -LiteralPath $PSScriptRoot -Force)) { Remove-Item -LiteralPath $PSScriptRoot }
-'@ | Set-Content -LiteralPath $cleanup -Encoding UTF8
+'@
+    if ($FromInstaller) {
+        # Finish removing the empty installer directories after Explorer releases the DLL.
+        $script += "`r`n" + @'
+$extensionRoot = Split-Path $PSScriptRoot -Parent
+if (-not (Get-ChildItem -LiteralPath $extensionRoot -Force)) {
+    Remove-Item -LiteralPath $extensionRoot
+    $applicationRoot = Split-Path $extensionRoot -Parent
+    if (-not (Get-ChildItem -LiteralPath $applicationRoot -Force)) {
+        Remove-Item -LiteralPath $applicationRoot
+    }
+}
+'@
+    }
+    $script | Set-Content -LiteralPath $cleanup -Encoding UTF8
     Set-RegistryValue $runOnceKey "MouziExplorerRustCleanup-$($Directory.Name)" $command
 }
 
@@ -117,6 +133,9 @@ function Remove-OldExtensions {
             catch { Write-Warning "Could not schedule cleanup: $_" }
         }
     }
+    if ($FromInstaller -and -not (Get-ChildItem -LiteralPath $root -Force)) {
+        Remove-Item -LiteralPath $root
+    }
 }
 
 try {
@@ -126,13 +145,18 @@ try {
         $oldServer.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase) -and
         [IO.Path]::GetFileName($oldServer) -eq $dllName
 
-    if (($oldServer -and -not $ownsRegistration) -or ($oldMenu -and $oldMenu -ne $classId)) {
+    $foreignRegistration = ($oldServer -and -not $ownsRegistration) -or ($oldMenu -and $oldMenu -ne $classId)
+    if ($foreignRegistration -and (-not $FromInstaller -or $Action -eq 'Install')) {
         throw 'The Rust handler already has a registration elsewhere. Use its original InstallDirectory to remove it first.'
     }
 
+    $restartSuggested = $false
     switch ($Action) {
         'Install' {
             if ($Version -notmatch '^[0-9A-Za-z.+-]+$') { throw 'Invalid extension version.' }
+            if (-not $DllPath) {
+                $DllPath = Join-Path $PSScriptRoot 'target\x86_64-pc-windows-msvc\release\mouzi_explorer_rust_extension.dll'
+            }
             $source = (Resolve-Path -LiteralPath $DllPath).ProviderPath
             if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "DLL not found at '$DllPath'." }
             $newDirectory = Join-Path $root "mouzi-rust-$Version-$([Guid]::NewGuid().ToString('N'))"
@@ -176,16 +200,20 @@ try {
             }
             Notify-Explorer
             if ($RestartExplorer) { Stop-AndRestartExplorer }
-            elseif ($oldServer) { Write-Host 'Restart Explorer to load the new Rust handler.' }
+            elseif ($oldServer -and -not $FromInstaller) { Write-Host 'Restart Explorer to load the new Rust handler.' }
             Remove-OldExtensions -KeepDirectory $newDirectory
+            $restartSuggested = $ownsRegistration -and $oldMenu -eq $classId
             Write-Host "Registered '$newServer' for the current user."
         }
         'Remove' {
-            if ($oldMenu -eq $classId) { $registry.DeleteSubKeyTree($menuKey, $false) }
+            # A package may be uninstalled while a development build is registered separately.
+            $ownsMenu = $oldMenu -eq $classId -and ($ownsRegistration -or -not $oldServer)
+            if ($ownsMenu) { $registry.DeleteSubKeyTree($menuKey, $false) }
             if ($ownsRegistration) { $registry.DeleteSubKeyTree($classKey, $false) }
-            if ($oldMenu -or $ownsRegistration) { Notify-Explorer }
+            if ($ownsMenu -or $ownsRegistration) { Notify-Explorer }
             if ($RestartExplorer) { Stop-AndRestartExplorer }
             Remove-OldExtensions
+            $restartSuggested = $ownsRegistration
         }
         'Restart' {
             Stop-AndRestartExplorer
@@ -193,6 +221,8 @@ try {
             Remove-OldExtensions -KeepDirectory $keep
         }
     }
+    # NSIS interprets 10 as success with an optional Explorer restart.
+    if ($FromInstaller -and $restartSuggested -and -not $RestartExplorer) { exit 10 }
 }
 finally {
     $registry.Dispose()

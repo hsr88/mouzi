@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 // Embed the menu, progress, and error translations in the DLL at build time.
 macro_rules! language_packs {
     ($($language:literal),+ $(,)?) => {
-        [$(($language, include_str!(concat!("../../src-explorer-extension/Locales/", $language, ".json")))),+]
+        [$(($language, include_str!(concat!("../Locales/", $language, ".json")))),+]
     };
 }
 

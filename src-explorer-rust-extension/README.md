@@ -1,6 +1,6 @@
 # Mouzi Explorer extension in Rust
 
-This is an experimental x64 Windows COM DLL for the classic file context menu.
+This is the x64 Windows COM DLL for the classic file context menu.
 It uses `IShellExtInit` and `IContextMenu`. Windows 11 may show it under
 **Show more options**. Build with Rust and the MSVC toolchain. The DLL links
 the C runtime statically and uses the Win32 APIs supplied by Windows 10 and 11.
@@ -34,6 +34,12 @@ The [CLI documentation](../README.md#list-rules-from-the-command-line) describes
 the rule list used to populate the menu.
 
 ## Build and try it
+
+The Windows NSIS installer offers the Explorer context menu as an optional
+component. Run the installer again in maintenance mode to change the selection.
+Automatic updates reuse the saved selection. The installer stores the DLL in a
+versioned directory below Mouzi's installation directory and offers to restart
+Explorer when an existing registration changes.
 
 Run the following from this folder in 64-bit PowerShell. A manual Explorer
 restart or sign-out is useful when switching DLL versions. The scripts can

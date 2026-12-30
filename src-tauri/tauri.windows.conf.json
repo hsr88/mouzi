@@ -1,6 +1,6 @@
 {
   "build": {
-    "beforeBundleCommand": "dotnet build src-explorer-extension/Mouzi.ExplorerExtension.csproj --configuration Release"
+    "beforeBundleCommand": "cd src-explorer-rust-extension && cargo build --release --locked --target x86_64-pc-windows-msvc --target-dir target"
   },
   "bundle": {
     "windows": {

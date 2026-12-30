@@ -290,9 +290,9 @@ executable with `.\`.
 
 ### Windows Explorer context menu
 
-The optional [Explorer extension](src-explorer-extension/README.md) provides an
-**Apply Mouzi rule** submenu for selected files. Its README covers the .NET
-requirements and development registration on Windows with Mouzi 0.3.0 or later.
+The optional [Explorer extension](src-explorer-rust-extension/README.md) provides
+an **Apply Mouzi rule** submenu for selected files. Enable it when running the
+Windows NSIS installer. The extension requires Mouzi 0.3.0 or later.
 
 ---
 

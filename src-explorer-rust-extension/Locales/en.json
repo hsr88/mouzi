@@ -1,0 +1,8 @@
+{
+  "applyRuleMenu": "Apply Mouzi rule",
+  "noActiveRules": "No active rules available",
+  "applyingRule": "Applying rule “{0}” to the selection ({1})…",
+  "filesFailed": "Rule “{0}” failed ({1} of {2} selected).",
+  "ruleFailed": "Mouzi could not apply rule “{0}”.",
+  "couldNotStart": "Mouzi could not be started."
+}
