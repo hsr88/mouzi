@@ -224,6 +224,7 @@ function Restart-SessionExplorer {
     }
     catch {
         Write-Warning "Could not restart Explorer: $($_.Exception.Message)"
+        throw
     }
     finally {
         if ($null -ne $ShellToken) {
