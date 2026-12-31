@@ -612,16 +612,14 @@ pub(crate) fn force_rule(
     let mut matching = db::get_rules()
         .map_err(|error| error.to_string())?
         .into_iter()
-        .filter(|rule| rule.name == name);
+        .filter(|rule| rule.name == name)
+        .peekable();
+    if matching.peek().is_none() {
+        return Err(format!("No rule named {name:?}"));
+    }
     let rule = matching
-        .next()
-        .ok_or_else(|| format!("No rule named {name:?}"))?;
-    if matching.next().is_some() {
-        return Err(format!("More than one rule is named {name:?}"));
-    }
-    if !rule.enabled {
-        return Err(format!("Rule {name:?} is disabled"));
-    }
+        .find(|rule| rule.enabled)
+        .ok_or_else(|| format!("Rule {name:?} is disabled"))?;
     rules::validate_rule(&rule)?;
     let scope = if rule.folder_id == 0 {
         None

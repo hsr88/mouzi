@@ -185,12 +185,46 @@ fn force_rule_respects_scope_dates_and_rule_selection() {
     db::add_rule(&rule).unwrap();
     assert!(op::force_rule(&rule.name, paths.clone())
         .unwrap_err()
-        .contains("More than one"));
+        .contains("disabled"));
     assert!(op::force_rule("Missing", paths)
         .unwrap_err()
         .contains("No rule"));
     assert!(wrong_folder.exists() && wrong_date.exists());
     assert!(db::get_recent_logs(-1).unwrap().is_empty());
+}
+
+#[test]
+fn force_rule_uses_first_enabled_name_by_priority_then_id() {
+    let f = Fixture::new();
+    let mut lower_priority = f.rule();
+    lower_priority.priority = 10;
+    lower_priority.destination = "LowerPriority".into();
+    db::add_rule(&lower_priority).unwrap();
+
+    let mut disabled = f.rule();
+    disabled.priority = -2;
+    disabled.enabled = false;
+    disabled.destination = "Disabled".into();
+    db::add_rule(&disabled).unwrap();
+
+    let mut first = f.rule();
+    first.priority = -1;
+    first.destination = "First".into();
+    db::add_rule(&first).unwrap();
+
+    let mut tied = first.clone();
+    tied.destination = "LaterId".into();
+    db::add_rule(&tied).unwrap();
+
+    let source = f.write("selected.txt", "chosen");
+    assert!(op::force_rule(&first.name, vec![source.clone()])
+        .unwrap()
+        .is_empty());
+    assert!(!source.exists());
+    assert_eq!(fs::read(f.root.join("First/selected.txt")).unwrap(), b"chosen");
+    assert!(!f.root.join("Disabled").exists());
+    assert!(!f.root.join("LowerPriority").exists());
+    assert!(!f.root.join("LaterId").exists());
 }
 
 #[test]

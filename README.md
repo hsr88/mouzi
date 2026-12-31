@@ -267,9 +267,14 @@ mouzi --list-rules
 mouzi --list-rules --json
 ```
 
-The text output shows each rule's ID, enabled state, action and name. JSON output
-contains the complete rule objects, using the same fields as rule export. Both
-formats include disabled rules and follow rule priority, then ID.
+The text output shows one row per name with the rule's ID, enabled state, action
+and name. When several rules share a name, it lists the first enabled rule by
+priority and ID, matching the selection used by `--force-rule`. If all rules
+with that name are disabled, it lists the first disabled rule by priority and ID.
+
+JSON output includes every rule in priority and ID order, including disabled
+rules and rules with duplicate names. Each rule object uses the same fields as
+rule export.
 
 The command reads the current build's profile database in read-only mode and
 exits, even when Mouzi is already running. It does not initialize or migrate the
@@ -282,6 +287,12 @@ codes are `0` for success, `1` for a read/output error, and `2` for invalid comm
 arguments. For listing rules, use `--list-rules --json`. On Windows, use `mouzi.exe` instead
 of `mouzi` if the executable is not on your path; in PowerShell, prefix a local
 executable with `.\`.
+
+### Windows Explorer context menu
+
+The optional [Explorer extension](src-explorer-rust-extension/README.md) provides
+an **Apply Mouzi rule** submenu for selected files. Enable it when running the
+Windows NSIS installer. The extension requires Mouzi 0.3.0 or later.
 
 ---
 

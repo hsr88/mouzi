@@ -1,0 +1,12 @@
+{
+  "build": {
+    "beforeBundleCommand": "cd src-explorer-rust-extension && cargo build --release --locked --target x86_64-pc-windows-msvc --target-dir target"
+  },
+  "bundle": {
+    "windows": {
+      "nsis": {
+        "template": "./installer.nsi"
+      }
+    }
+  }
+}

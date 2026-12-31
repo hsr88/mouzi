@@ -1,0 +1,7 @@
+[build]
+target = "x86_64-pc-windows-msvc"
+
+[target.x86_64-pc-windows-msvc]
+# Rust emits the COM entry points as exports. They are looked up dynamically;
+# the generated import library and its LNK4104 visibility warning are irrelevant.
+rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=/IGNORE:4104"]
