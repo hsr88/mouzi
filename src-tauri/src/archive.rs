@@ -1,8 +1,9 @@
+use chrono::{Local, NaiveDate};
 use flate2::read::GzDecoder;
 use std::fs::{self, File, FileTimes};
 use std::io;
 use std::path::{Component, Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tar::Archive;
 use zip::ZipArchive;
 
@@ -123,12 +124,13 @@ fn extract_zip_to(path: &Path, staging_dir: &Path) -> Result<usize, String> {
             .enclosed_name()
             .map(Path::to_path_buf)
             .ok_or_else(|| format!("Archive contains an unsafe path: {}", entry.name()))?;
+        let modified = zip_modified_time(entry.last_modified());
         let target = flattened_target_path(staging_dir, &entry_path)?;
         let mut output = File::create(&target)
             .map_err(|e| format!("Failed to extract {}: {}", target.display(), e))?;
         io::copy(&mut entry, &mut output)
             .map_err(|e| format!("Failed to extract {}: {}", target.display(), e))?;
-        mark_ready_for_scan(&output, &target)?;
+        restore_modified_time(&output, &target, modified)?;
         extracted += 1;
     }
 
@@ -156,12 +158,19 @@ fn extract_tgz_to(path: &Path, staging_dir: &Path) -> Result<usize, String> {
             .map_err(|e| format!("Failed to read tar entry path: {}", e))?
             .into_owned();
         ensure_safe_relative_path(&entry_path)?;
+        // Tools that leave the date out write 0
+        let modified = entry
+            .header()
+            .mtime()
+            .ok()
+            .filter(|&secs| secs > 0)
+            .and_then(|secs| UNIX_EPOCH.checked_add(Duration::from_secs(secs)));
         let target = flattened_target_path(staging_dir, &entry_path)?;
         let mut output = File::create(&target)
             .map_err(|e| format!("Failed to extract {}: {}", target.display(), e))?;
         io::copy(&mut entry, &mut output)
             .map_err(|e| format!("Failed to extract {}: {}", target.display(), e))?;
-        mark_ready_for_scan(&output, &target)?;
+        restore_modified_time(&output, &target, modified)?;
         extracted += 1;
     }
 
@@ -238,9 +247,32 @@ fn collision_safe_path(dir: &Path, file_name: &str) -> PathBuf {
     unreachable!("unbounded collision loop should always find a file name")
 }
 
-fn mark_ready_for_scan(file: &File, path: &Path) -> Result<(), String> {
-    let times = FileTimes::new().set_modified(SystemTime::UNIX_EPOCH);
-    file.set_times(times)
+/// Zip dates are in local time. None if the entry has no valid date, or the
+/// 1980-01-01 00:00 that tools write when they leave it out.
+fn zip_modified_time(time: zip::DateTime) -> Option<SystemTime> {
+    let date = NaiveDate::from_ymd_opt(time.year().into(), time.month().into(), time.day().into())?
+        .and_hms_opt(
+            time.hour().into(),
+            time.minute().into(),
+            time.second().into(),
+        )?;
+    if date == NaiveDate::from_ymd_opt(1980, 1, 1)?.and_hms_opt(0, 0, 0)? {
+        return None;
+    }
+    Some(date.and_local_timezone(Local).earliest()?.into())
+}
+
+/// Rules can look at the modified date, so keep the one from the archive.
+/// Without one the file keeps its extraction time.
+fn restore_modified_time(
+    file: &File,
+    path: &Path,
+    modified: Option<SystemTime>,
+) -> Result<(), String> {
+    let Some(modified) = modified else {
+        return Ok(());
+    };
+    file.set_times(FileTimes::new().set_modified(modified))
         .map_err(|e| format!("Failed to prepare {} for sorting: {}", path.display(), e))
 }
 
@@ -366,6 +398,75 @@ mod tests {
         assert_eq!(count, 2);
         assert_eq!(file_names(&staging), vec!["doc.pdf", "img.jpg"]);
         assert_eq!(fs::read(staging.join("doc.pdf")).unwrap(), b"document");
+        let _ = fs::remove_dir_all(root);
+    }
+
+    fn modified(path: PathBuf) -> SystemTime {
+        fs::metadata(path).unwrap().modified().unwrap()
+    }
+
+    #[test]
+    fn zip_keeps_modified_times() {
+        let root = test_dir("zip-times");
+        let archive_path = root.join("takeout.zip");
+        let staging = root.join("staging");
+        let mut writer = zip::ZipWriter::new(File::create(&archive_path).unwrap());
+        let time = zip::DateTime::from_date_and_time(2023, 7, 14, 9, 30, 20).unwrap();
+        let options = FileOptions::default();
+        writer
+            .start_file("dated.txt", options.last_modified_time(time))
+            .unwrap();
+        writer
+            .start_file(
+                "undated.txt",
+                options.last_modified_time(zip::DateTime::default()),
+            )
+            .unwrap();
+        writer.finish().unwrap();
+        // File systems can round the time down
+        let before = SystemTime::now() - Duration::from_secs(5);
+
+        extract_archive_to(&archive_path, &staging).unwrap();
+
+        let expected = NaiveDate::from_ymd_opt(2023, 7, 14)
+            .and_then(|date| date.and_hms_opt(9, 30, 20))
+            .and_then(|date| date.and_local_timezone(Local).earliest())
+            .unwrap();
+        assert_eq!(
+            modified(staging.join("dated.txt")),
+            SystemTime::from(expected)
+        );
+        assert!(modified(staging.join("undated.txt")) >= before);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn tgz_keeps_modified_times() {
+        let root = test_dir("tgz-times");
+        let archive_path = root.join("takeout.tgz");
+        let staging = root.join("staging");
+        let encoder = flate2::write::GzEncoder::new(
+            File::create(&archive_path).unwrap(),
+            flate2::Compression::default(),
+        );
+        let mut builder = tar::Builder::new(encoder);
+        for (name, mtime) in [("dated.txt", 1_689_327_020), ("undated.txt", 0)] {
+            let mut header = tar::Header::new_gnu();
+            header.set_size(0);
+            header.set_mtime(mtime);
+            header.set_cksum();
+            builder.append_data(&mut header, name, io::empty()).unwrap();
+        }
+        builder.into_inner().unwrap().finish().unwrap();
+        let before = SystemTime::now() - Duration::from_secs(5);
+
+        extract_archive_to(&archive_path, &staging).unwrap();
+
+        assert_eq!(
+            modified(staging.join("dated.txt")),
+            UNIX_EPOCH + Duration::from_secs(1_689_327_020)
+        );
+        assert!(modified(staging.join("undated.txt")) >= before);
         let _ = fs::remove_dir_all(root);
     }
 
