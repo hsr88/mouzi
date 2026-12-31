@@ -132,8 +132,7 @@ fn running_mouzi_supplies_the_classic_menu() {
 
     let path = PathBuf::from(std::env::var_os("MOUZI_EXPLORER_SMOKE_EXE").unwrap());
     assert!(mouzi::is_unique_executable(&path));
-    let rules = mouzi::run_rule_list(&path)
-        .unwrap()
+    let rules = mouzi::run_rule_list(&path, mouzi::RULE_LIST_TIMEOUT_MS)
         .expect("Mouzi answered within the lookup timeout");
     let _apartment = Apartment::new();
     let directory = tempfile::tempdir().unwrap();
@@ -189,7 +188,7 @@ fn running_mouzi_supplies_the_classic_menu() {
     if let Some(rule) = rules.first() {
         assert_eq!(
             String::from_utf16_lossy(&label[..length as usize]),
-            rule.replace('&', "&&")
+            rule.name.replace('&', "&&")
         );
     } else {
         assert_ne!(first_state & MF_GRAYED.0, 0);

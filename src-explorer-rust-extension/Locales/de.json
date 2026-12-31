@@ -4,5 +4,7 @@
   "applyingRule": "Regel „{0}“ wird angewendet ({1} ausgewählt) …",
   "filesFailed": "Regel „{0}“ ist fehlgeschlagen ({1} von {2} ausgewählten Dateien).",
   "ruleFailed": "Mouzi konnte die Regel „{0}“ nicht anwenden.",
+  "ruleChanged": "Die Regel „{0}“ wurde geändert oder ist nicht mehr verfügbar. Öffnen Sie das Explorer-Kontextmenü erneut.",
+  "ruleCheckFailed": "Mouzi konnte die aktuelle Regel „{0}“ nicht überprüfen. Versuchen Sie es erneut.",
   "couldNotStart": "Mouzi konnte nicht gestartet werden."
 }

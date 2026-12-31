@@ -1,7 +1,9 @@
-//! Explorer supplies the file selection and menu handles. The handler keeps the
-//! rule names shown in each menu so a click uses the name the user selected.
+//! Explorer supplies the file selection and menu handles. The handler keeps each
+//! menu's rule names, actions, and destinations for verification after a click.
 
-use crate::{com_result, mouzi, progress::invocation_work_area, strings::Strings, wide};
+use crate::{
+    com_result, mouzi, mouzi::MenuRule, progress::invocation_work_area, strings::Strings, wide,
+};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -31,7 +33,7 @@ struct State {
 struct MenuSelection {
     executable: PathBuf,
     strings: Strings,
-    rules: Vec<String>,
+    rules: Vec<MenuRule>,
 }
 
 #[implement(IContextMenu, IShellExtInit)]
@@ -159,7 +161,7 @@ impl ContextMenu_Impl {
         };
         // A timeout without a cached result hides the submenu. An empty result
         // still displays the disabled message below.
-        let Some(rule_names) = mouzi::load_rule_names(&executable) else {
+        let Some(menu_rules) = mouzi::load_menu_rules(&executable) else {
             return Ok(0);
         };
         if !mouzi::is_unique_executable(&executable) {
@@ -170,7 +172,7 @@ impl ContextMenu_Impl {
         let strings = Strings::for_language(language.as_deref());
         let available =
             (u64::from(last_id) - u64::from(first_id) + 1).min(u64::from(u16::MAX)) as usize;
-        let rules: Vec<_> = rule_names.iter().take(available).cloned().collect();
+        let rules: Vec<_> = menu_rules.iter().take(available).cloned().collect();
         let submenu = PopupMenu(unsafe { CreatePopupMenu()? });
         let command_count = if rules.is_empty() {
             let label = wide(strings.get("noActiveRules"));
@@ -188,7 +190,7 @@ impl ContextMenu_Impl {
             for (offset, rule) in rules.iter().enumerate() {
                 // Escape Windows menu mnemonics for display. Keep the saved rule name
                 // in the command list so Mouzi receives the exact name on a click.
-                let label = wide(&rule.replace('&', "&&"));
+                let label = wide(&rule.name.replace('&', "&&"));
                 // SAFETY: The submenu and the UTF-16 label are valid for this call.
                 unsafe {
                     AppendMenuW(

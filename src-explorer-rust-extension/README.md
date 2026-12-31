@@ -18,9 +18,14 @@ the C runtime statically and uses the Win32 APIs supplied by Windows 10 and 11.
   name, including any ampersands.
 - Each menu waits up to one second for `--list-rules --json`. A timeout uses
   the last successful result for that executable path or hides the submenu
-  when the cache is empty. Successful late results can populate the cache
-  and successful empty lists clear it. An explicit CLI error or an empty list
-  shows a disabled item. The cache lives in the shell process.
+  if there is no cached result. Every successful lookup can refresh the
+  cache, including late results and empty lists. An explicit CLI error or
+  an empty list shows a disabled item. The cache lives in the shell process.
+- On a click, a worker fetches the complete rule list again and waits up to
+  ten seconds. The selected rule must still be available in the Explorer menu
+  and have the same action and destination as when the menu was built. A
+  change, unavailable rule, timeout, or lookup error stops the operation and
+  shows a message. A successful lookup refreshes the menu cache.
 - The extension reads the current language from Mouzi's stable or beta SQLite
   profile in read-only mode. The DLL embeds 11 language packs for the menu,
   progress window, and error messages. English is the fallback.

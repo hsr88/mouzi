@@ -4,5 +4,7 @@
   "applyingRule": "Aplicando la regla «{0}» a la selección ({1})…",
   "filesFailed": "La regla «{0}» falló ({1} de {2} archivos seleccionados).",
   "ruleFailed": "Mouzi no pudo aplicar la regla «{0}».",
+  "ruleChanged": "La regla «{0}» ha cambiado o ya no está disponible. Vuelva a abrir el menú contextual del Explorador.",
+  "ruleCheckFailed": "Mouzi no pudo verificar la regla actual «{0}». Vuelva a intentarlo.",
   "couldNotStart": "No se pudo iniciar Mouzi."
 }

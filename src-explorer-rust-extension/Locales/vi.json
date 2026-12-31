@@ -4,5 +4,7 @@
   "applyingRule": "Đang áp dụng quy tắc “{0}” cho các mục đã chọn ({1})…",
   "filesFailed": "Không áp dụng được quy tắc “{0}” ({1} trong số {2} tệp đã chọn).",
   "ruleFailed": "Mouzi không thể áp dụng quy tắc “{0}”.",
+  "ruleChanged": "Quy tắc “{0}” đã thay đổi hoặc không còn khả dụng. Hãy mở lại menu ngữ cảnh của File Explorer.",
+  "ruleCheckFailed": "Mouzi không thể kiểm tra quy tắc hiện tại “{0}”. Vui lòng thử lại.",
   "couldNotStart": "Không thể khởi động Mouzi."
 }

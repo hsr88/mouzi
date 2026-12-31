@@ -41,15 +41,23 @@ use windows::core::{PCWSTR, PWSTR, w};
 
 pub(crate) use profile::read_language;
 
-// Two waits share this limit. Explorer waits for a lookup result, and the worker
-// separately limits how long the CLI process can run after launch.
-const RULE_LIST_TIMEOUT_MS: u32 = 1000;
+// Keep menu construction responsive. A click gives the CLI more time to verify
+// the selected rule while Explorer remains free to handle other input.
+pub(crate) const RULE_LIST_TIMEOUT_MS: u32 = 1000;
+const RULE_CHECK_TIMEOUT_MS: u32 = 10_000;
 const MINIMUM_MOUZI_VERSION: (u32, u32, u32) = (0, 3, 0);
 static HELPER_PROCESSES: LazyLock<Mutex<HashSet<u32>>> = LazyLock::new(Mutex::default);
 static NEXT_LOOKUP: AtomicU64 = AtomicU64::new(0);
 static RULE_CACHE: Mutex<Vec<CachedRules>> = Mutex::new(Vec::new());
 
-type Rules = Arc<[String]>;
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct MenuRule {
+    pub(crate) name: String,
+    action: String,
+    destination: String,
+}
+
+type Rules = Arc<[MenuRule]>;
 
 struct CachedRules {
     executable: PathBuf,
@@ -262,36 +270,18 @@ fn command(executable: &Path) -> Command {
 
 /// Returns the rule list for the menu, including an empty list for the disabled
 /// "No active rules available" item. `None` means Explorer should omit the submenu.
-pub(crate) fn load_rule_names(executable: &Path) -> Option<Rules> {
-    let (sender, receiver) = mpsc::sync_channel(1);
-    let path = executable.to_owned();
-    let lookup = NEXT_LOOKUP.fetch_add(1, Ordering::Relaxed);
-    let worker = thread::Builder::new()
-        .name("Mouzi rule lookup".into())
-        .spawn(move || {
-            match run_rule_list(&path) {
-                Ok(Some(rules)) => {
-                    let rules = Arc::from(rules);
-                    // Store successful results before sending. Explorer can stop
-                    // waiting while launch or output collection is still in progress.
-                    // A late success is then available for the next right-click.
-                    remember_rules(path, lookup, &rules);
-                    let _ = sender.send(rules);
-                }
-                Ok(None) => {} // A timed-out process uses the cache.
-                Err(_) => {
-                    // A failure reported in time shows the disabled item and leaves
-                    // the last successful result available for a future timeout.
-                    let _ = sender.send(Arc::from([]));
-                }
-            }
-        });
-
-    if worker.is_ok()
+pub(crate) fn load_menu_rules(executable: &Path) -> Option<Rules> {
+    if let Ok(receiver) = start_rule_lookup(executable, RULE_LIST_TIMEOUT_MS)
         && let Ok(result) =
             receiver.recv_timeout(Duration::from_millis(u64::from(RULE_LIST_TIMEOUT_MS)))
     {
-        return Some(result);
+        match result {
+            Ok(rules) => return Some(rules),
+            // A failure reported in time shows the disabled item and leaves
+            // the last successful result available for a future timeout.
+            Err(error) if error.kind() != io::ErrorKind::TimedOut => return Some(Arc::from([])),
+            Err(_) => {}
+        }
     }
     // On timeout use the last success for this executable path. A cached empty
     // list still shows the disabled item. A cache miss hides the submenu.
@@ -301,6 +291,26 @@ pub(crate) fn load_rule_names(executable: &Path) -> Option<Rules> {
         .iter()
         .find(|entry| same_path(executable, &entry.executable))
         .map(|entry| Arc::clone(&entry.rules))
+}
+
+fn start_rule_lookup(
+    executable: &Path,
+    timeout_ms: u32,
+) -> io::Result<mpsc::Receiver<io::Result<Rules>>> {
+    let (sender, receiver) = mpsc::sync_channel(1);
+    let path = executable.to_owned();
+    let lookup = NEXT_LOOKUP.fetch_add(1, Ordering::Relaxed);
+    thread::Builder::new()
+        .name("Mouzi rule lookup".into())
+        .spawn(move || {
+            let result = run_rule_list(&path, timeout_ms).map(Arc::from);
+            if let Ok(rules) = &result {
+                // A late success still refreshes the menu cache for the next click.
+                remember_rules(path, lookup, rules);
+            }
+            let _ = sender.send(result);
+        })?;
+    Ok(receiver)
 }
 
 fn remember_rules(executable: PathBuf, lookup: u64, rules: &Rules) {
@@ -324,7 +334,7 @@ fn remember_rules(executable: PathBuf, lookup: u64, rules: &Rules) {
     }
 }
 
-pub(crate) fn run_rule_list(executable: &Path) -> io::Result<Option<Vec<String>>> {
+pub(crate) fn run_rule_list(executable: &Path, timeout_ms: u32) -> io::Result<Vec<MenuRule>> {
     let mut child = command(executable)
         .args(["--list-rules", "--json"])
         .stdout(Stdio::piped())
@@ -352,9 +362,8 @@ pub(crate) fn run_rule_list(executable: &Path) -> io::Result<Option<Vec<String>>
             stdout.read_to_end(&mut output).map(|_| output)
         });
     let wait = if output.is_ok() {
-        // This wait starts after launch. Explorer's menu deadline also covers
-        // startup and can elapse first.
-        unsafe { WaitForSingleObject(handle, RULE_LIST_TIMEOUT_MS) }
+        // This wait starts after launch. The caller's deadline also covers startup.
+        unsafe { WaitForSingleObject(handle, timeout_ms) }
     } else {
         WAIT_TIMEOUT
     };
@@ -367,7 +376,7 @@ pub(crate) fn run_rule_list(executable: &Path) -> io::Result<Option<Vec<String>>
         let _ = child.wait();
         output?;
         return if wait == WAIT_TIMEOUT {
-            Ok(None)
+            Err(io::Error::from(io::ErrorKind::TimedOut))
         } else {
             Err(wait_error)
         };
@@ -379,17 +388,17 @@ pub(crate) fn run_rule_list(executable: &Path) -> io::Result<Option<Vec<String>>
     if !status.success() {
         return Err(io::Error::other("Mouzi could not list rules"));
     }
-    parse_enabled_rule_names(&output).map(Some)
+    parse_menu_rules(&output)
 }
 
-/// Selects enabled, unambiguous rule names for the submenu in CLI order.
-fn parse_enabled_rule_names(output: &[u8]) -> io::Result<Vec<String>> {
+/// Selects enabled, unambiguous rules for the submenu in CLI order.
+fn parse_menu_rules(output: &[u8]) -> io::Result<Vec<MenuRule>> {
     let output: Value =
         serde_json::from_slice(output.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(output))?;
     let array = output
         .as_array()
         .ok_or_else(|| io::Error::other("expected a rule array"))?;
-    let mut names = Vec::new();
+    let mut rules = Vec::new();
     let mut counts = HashMap::new();
     for rule in array {
         let rule = rule
@@ -407,25 +416,61 @@ fn parse_enabled_rule_names(output: &[u8]) -> io::Result<Vec<String>> {
             // Recycle Bin rule can still make --force-rule ambiguous because that
             // command receives a name. Disabled rules leave the count unchanged.
             *counts.entry(name).or_insert(0_u32) += 1;
+            let action = rule
+                .get("action")
+                .and_then(Value::as_str)
+                .ok_or_else(|| io::Error::other("expected a rule action"))?;
             // The Mouzi submenu leaves selection-wide Recycle Bin actions out
             // of the available commands.
-            if rule.get("action").and_then(Value::as_str) != Some("delete") {
-                names.push(name);
+            if action != "delete" {
+                let destination = rule
+                    .get("destination")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| io::Error::other("expected a rule destination"))?;
+                rules.push(MenuRule {
+                    name: name.to_owned(),
+                    action: action.to_owned(),
+                    destination: destination.to_owned(),
+                });
             }
         }
     }
     // Hide every occurrence of an ambiguous name. For example, an enabled move
     // rule and an enabled Recycle Bin rule both called "Receipts" hide that entry.
-    Ok(names
-        .into_iter()
-        .filter(|name| counts[name] == 1)
-        .map(str::to_owned)
-        .collect())
+    rules.retain(|rule| counts[rule.name.as_str()] == 1);
+    Ok(rules)
+}
+
+#[derive(Debug)]
+enum ApplyRuleError {
+    Changed,
+    CheckFailed,
+    Execution(io::Error),
+}
+
+fn check_rule(
+    executable: &Path,
+    selected: &MenuRule,
+    timeout_ms: u32,
+) -> Result<(), ApplyRuleError> {
+    let receiver =
+        start_rule_lookup(executable, timeout_ms).map_err(|_| ApplyRuleError::CheckFailed)?;
+    // Applying a rule requires a fresh answer. The cached snapshot is only the
+    // reference for the comparison, even if the lookup times out.
+    let Ok(Ok(current)) = receiver.recv_timeout(Duration::from_millis(u64::from(timeout_ms)))
+    else {
+        return Err(ApplyRuleError::CheckFailed);
+    };
+    if current.contains(selected) {
+        Ok(())
+    } else {
+        Err(ApplyRuleError::Changed)
+    }
 }
 
 pub(crate) fn apply_rule(
     executable: &Path,
-    rule: &str,
+    rule: &MenuRule,
     paths: &[String],
     strings: Strings,
     work_area: Option<RECT>,
@@ -434,17 +479,24 @@ pub(crate) fn apply_rule(
     if paths.is_empty() || !is_unique_executable(executable) {
         return;
     }
+    let name = rule.name.as_str();
     let selected = paths.len().to_string();
     let progress = ProgressWindow::show(
-        strings.format("applyingRule", &[rule, &selected]),
+        strings.format("applyingRule", &[name, &selected]),
         work_area,
     );
     let result = progress
         .as_ref()
-        .map_err(|err| io::Error::other(err.to_string()))
-        .and_then(|_| run_rule(executable, rule, paths));
+        .map_err(|err| ApplyRuleError::Execution(io::Error::other(err.to_string())))
+        .and_then(|_| {
+            check_rule(executable, rule, RULE_CHECK_TIMEOUT_MS)?;
+            if !is_unique_executable(executable) {
+                return Err(ApplyRuleError::CheckFailed);
+            }
+            run_rule(executable, name, paths).map_err(ApplyRuleError::Execution)
+        });
     drop(progress);
-    let fallback = || strings.format("ruleFailed", &[rule]);
+    let fallback = || strings.format("ruleFailed", &[name]);
     match result {
         Ok(output) if output.status.success() => {}
         Ok(output) => {
@@ -456,12 +508,16 @@ pub(crate) fn apply_rule(
                 .filter(|line| line.starts_with("mouzi: \""))
                 .count();
             if failed > 0 {
-                show_error(&strings.format("filesFailed", &[rule, &failed.to_string(), &selected]));
+                show_error(&strings.format("filesFailed", &[name, &failed.to_string(), &selected]));
             } else {
                 show_error(&with_details(fallback(), &stderr));
             }
         }
-        Err(error) => show_error(&with_details(fallback(), &error.to_string())),
+        Err(ApplyRuleError::Changed) => show_error(&strings.format("ruleChanged", &[name])),
+        Err(ApplyRuleError::CheckFailed) => show_error(&strings.format("ruleCheckFailed", &[name])),
+        Err(ApplyRuleError::Execution(error)) => {
+            show_error(&with_details(fallback(), &error.to_string()))
+        }
     }
 }
 
@@ -509,25 +565,31 @@ mod tests {
     #[test]
     fn rule_filter_counts_hidden_enabled_duplicates_and_preserves_cli_order() {
         let output = br#"[
-            {"name":"Z & A","enabled":true,"action":"move"},
-            {"name":"Hidden conflict","enabled":true,"action":"move"},
+            {"name":"Z & A","enabled":true,"action":"move","destination":"Receipts"},
+            {"name":"Hidden conflict","enabled":true,"action":"move","destination":"Archive"},
             {"name":"Hidden conflict","enabled":true,"action":"delete"},
-            {"name":"Same","enabled":true},
-            {"name":"Same","enabled":true},
-            {"name":"case","enabled":true},
-            {"name":"Case","enabled":true},
+            {"name":"Same","enabled":true,"action":"ignore","destination":""},
+            {"name":"Same","enabled":true,"action":"ignore","destination":""},
+            {"name":"case","enabled":true,"action":"ignore","destination":""},
+            {"name":"Case","enabled":true,"action":"ignore","destination":""},
             {"name":"Keep","enabled":false},
-            {"name":"Keep","enabled":true},
+            {"name":"Keep","enabled":true,"action":"ignore","destination":""},
             {"name":"Trash","enabled":true,"action":"delete"},
             {"name":" ","enabled":true}
         ]"#;
+        let rules = parse_menu_rules(output).unwrap();
         assert_eq!(
-            parse_enabled_rule_names(output).unwrap(),
+            rules
+                .iter()
+                .map(|rule| rule.name.as_str())
+                .collect::<Vec<_>>(),
             ["Z & A", "case", "Case", "Keep"]
         );
-        assert!(parse_enabled_rule_names(b"{}").is_err());
-        assert!(parse_enabled_rule_names(b"[null]").is_err());
-        assert!(parse_enabled_rule_names(b"[]").unwrap().is_empty());
+        assert_eq!(rules[0].action, "move");
+        assert_eq!(rules[0].destination, "Receipts");
+        assert!(parse_menu_rules(b"{}").is_err());
+        assert!(parse_menu_rules(b"[null]").is_err());
+        assert!(parse_menu_rules(b"[]").unwrap().is_empty());
     }
 
     #[test]
@@ -537,7 +599,11 @@ mod tests {
         remember_rules(
             PathBuf::from(r"c:\mouzi cache test\MOUZI.EXE"),
             41,
-            &Arc::from(["old".to_owned()]),
+            &Arc::from([MenuRule {
+                name: "old".to_owned(),
+                action: "ignore".to_owned(),
+                destination: String::new(),
+            }]),
         );
         let cache = RULE_CACHE.lock().unwrap();
         let entry = cache
@@ -546,6 +612,70 @@ mod tests {
             .unwrap();
         assert!(entry.rules.is_empty());
         assert_eq!(entry.lookup, 42);
+    }
+
+    #[test]
+    fn rule_check_reloads_the_full_list_and_rejects_stale_entries() {
+        let directory = tempfile::tempdir().unwrap();
+        let fixture = directory.path().join("test cli.cmd");
+        let current_list = directory.path().join("rules.json");
+        std::fs::write(
+            &fixture,
+            concat!(
+                "@echo off\r\n",
+                "if not \"%~1\"==\"--list-rules\" exit /b 3\r\n",
+                "if not \"%~2\"==\"--json\" exit /b 4\r\n",
+                "type \"%~dp0rules.json\"\r\n",
+            ),
+        )
+        .unwrap();
+        let selected = MenuRule {
+            name: "Receipts".to_owned(),
+            action: "move".to_owned(),
+            destination: "Archive".to_owned(),
+        };
+        let rule = |action, destination, enabled| {
+            serde_json::json!({
+                "name": "Receipts", "enabled": enabled, "action": action, "destination": destination,
+            })
+        };
+        let unchanged = rule("move", "Archive", true);
+        std::fs::write(&current_list, serde_json::to_vec(&[&unchanged]).unwrap()).unwrap();
+        assert!(check_rule(&fixture, &selected, RULE_CHECK_TIMEOUT_MS).is_ok());
+
+        let changed_lists = [
+            vec![rule("move", "Different folder", true)],
+            vec![rule("rename", "Archive", true)],
+            vec![rule("delete", "Archive", true)],
+            vec![rule("move", "Archive", false)],
+            vec![unchanged.clone(), rule("delete", "", true)],
+            vec![],
+        ];
+        for current in changed_lists {
+            std::fs::write(&current_list, serde_json::to_vec(&current).unwrap()).unwrap();
+            assert!(matches!(
+                check_rule(&fixture, &selected, RULE_CHECK_TIMEOUT_MS),
+                Err(ApplyRuleError::Changed)
+            ));
+        }
+
+        std::fs::write(&current_list, serde_json::to_vec(&[unchanged]).unwrap()).unwrap();
+        assert!(check_rule(&fixture, &selected, RULE_CHECK_TIMEOUT_MS).is_ok());
+        std::fs::write(&current_list, b"invalid CLI output").unwrap();
+        assert!(matches!(
+            check_rule(&fixture, &selected, RULE_CHECK_TIMEOUT_MS),
+            Err(ApplyRuleError::CheckFailed)
+        ));
+
+        // A slow CLI cannot authorize a click from the last successful cache entry.
+        std::fs::write(&fixture, concat!(
+            "@echo off\r\n",
+            "\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -NonInteractive -Command \"Start-Sleep -Seconds 1\"\r\n",
+        )).unwrap();
+        assert!(matches!(
+            check_rule(&fixture, &selected, 50),
+            Err(ApplyRuleError::CheckFailed)
+        ));
     }
 
     #[test]
